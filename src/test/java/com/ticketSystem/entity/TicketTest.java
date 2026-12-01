@@ -16,6 +16,15 @@ import com.ticketSystem.domain.ticket.Priority;
 import com.ticketSystem.domain.ticket.Status;
 import com.ticketSystem.domain.ticket.Ticket;
 import com.ticketSystem.domain.ticket.TicketBuilder;
+import com.ticketSystem.domain.ticket.exception.CannotAssignClosedTicket;
+import com.ticketSystem.domain.ticket.exception.CannotCloseTicketWithoutAssignee;
+import com.ticketSystem.domain.ticket.exception.CannotUnassignClosedTicket;
+import com.ticketSystem.domain.ticket.exception.ClosedAtCannotBeBeforeCreatedAt;
+import com.ticketSystem.domain.ticket.exception.ClosedTicketMustHaveAssignee;
+import com.ticketSystem.domain.ticket.exception.ClosedTicketMustHaveClosedAt;
+import com.ticketSystem.domain.ticket.exception.OpenTicketCannotHaveClosedAt;
+import com.ticketSystem.domain.ticket.exception.TicketAlreadyClosed;
+import com.ticketSystem.domain.ticket.exception.TicketIsNotAssignedToAnyone;
 import com.ticketSystem.domain.user.Department;
 import com.ticketSystem.domain.user.Role;
 import com.ticketSystem.domain.user.User;
@@ -30,6 +39,17 @@ class TicketTest
             .name("John Doe")
             .email("john.doe@example.com")
             .role(Role.REQUESTER)
+            .department(Department.IT)
+            .build();
+    }
+
+    User createTechnician()
+    {
+        return UserBuilder.of()
+            .id("user-123")
+            .name("John Doe")
+            .email("john.doe@example.com")
+            .role(Role.TECHNICIAN)
             .department(Department.IT)
             .build();
     }
@@ -248,7 +268,7 @@ class TicketTest
                 null,
                 CREATED_AT
             )
-        ).isInstanceOf(IllegalStateException.class);
+        ).isInstanceOf(ClosedTicketMustHaveClosedAt.class);
     }
 
     @Test
@@ -262,7 +282,7 @@ class TicketTest
                 CREATED_AT.plusHours(1),
                 CREATED_AT
             )
-        ).isInstanceOf(IllegalStateException.class);
+        ).isInstanceOf(OpenTicketCannotHaveClosedAt.class);
     }
 
     @Test
@@ -276,7 +296,7 @@ class TicketTest
                 CREATED_AT.plusHours(1),
                 CREATED_AT
             )
-        ).isInstanceOf(IllegalStateException.class);
+        ).isInstanceOf(ClosedTicketMustHaveAssignee.class);
     }
 
     @Test
@@ -290,14 +310,14 @@ class TicketTest
                 CREATED_AT.minusHours(1),
                 CREATED_AT
             )
-        ).isInstanceOf(IllegalStateException.class);
+        ).isInstanceOf(ClosedAtCannotBeBeforeCreatedAt.class);
     }
 
     @Test
     void should_AssignTicket_When_TicketIsOpen()
     {
         User requester = createUser();
-        User assignee = createUser();
+        User assignee = createTechnician();
 
         Ticket ticket = createTicket(
             requester,
@@ -333,8 +353,7 @@ class TicketTest
         Ticket ticket = createClosedTicket();
 
         assertThatThrownBy(() -> ticket.assignTo(createUser()))
-            .isInstanceOf(IllegalStateException.class)
-            .hasMessage("Cannot assign a closed ticket.");
+            .isInstanceOf(CannotAssignClosedTicket.class);
     }
 
     @Test
@@ -367,8 +386,7 @@ class TicketTest
         );
 
         assertThatThrownBy(ticket::unassign)
-            .isInstanceOf(IllegalStateException.class)
-            .hasMessage("Ticket is not assigned to anyone.");
+            .isInstanceOf(TicketIsNotAssignedToAnyone.class);
     }
 
     @Test
@@ -377,8 +395,7 @@ class TicketTest
         Ticket ticket = createClosedTicket();
 
         assertThatThrownBy(ticket::unassign)
-            .isInstanceOf(IllegalStateException.class)
-            .hasMessage("Cannot unassign a closed ticket.");
+            .isInstanceOf(CannotUnassignClosedTicket.class);
     }
 
     @Test
@@ -411,8 +428,7 @@ class TicketTest
         );
 
         assertThatThrownBy(() -> ticket.close(CLOCK))
-            .isInstanceOf(IllegalStateException.class)
-            .hasMessage("Cannot close a ticket without an assignee.");
+            .isInstanceOf(CannotCloseTicketWithoutAssignee.class);
     }
 
     @Test
@@ -421,8 +437,7 @@ class TicketTest
         Ticket ticket = createClosedTicket();
 
         assertThatThrownBy(() -> ticket.close(CLOCK))
-            .isInstanceOf(IllegalStateException.class)
-            .hasMessage("Ticket is already closed.");
+            .isInstanceOf(TicketAlreadyClosed.class);
     }
 
     @Test
@@ -442,8 +457,7 @@ class TicketTest
         );
 
         assertThatThrownBy(() -> ticket.close(clock))
-            .isInstanceOf(IllegalStateException.class)
-            .hasMessage("ClosedAt timestamp cannot be before CreatedAt timestamp.");
+            .isInstanceOf(ClosedAtCannotBeBeforeCreatedAt.class);
     }
 
     @Test
