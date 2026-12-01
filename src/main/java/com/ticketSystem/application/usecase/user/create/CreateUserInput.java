@@ -8,7 +8,8 @@ public record CreateUserInput(
     String email,
     String password,
     Role role,
-    Department department
+    Department department,
+    String adminId
 ) {
 
 }
