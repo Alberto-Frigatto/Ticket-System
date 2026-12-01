@@ -6,6 +6,17 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
+import com.ticketSystem.domain.ticket.exception.AssigneeMustBeTechnicianOrAdmin;
+import com.ticketSystem.domain.ticket.exception.CannotAssignClosedTicket;
+import com.ticketSystem.domain.ticket.exception.CannotCloseTicketWithoutAssignee;
+import com.ticketSystem.domain.ticket.exception.CannotUnassignClosedTicket;
+import com.ticketSystem.domain.ticket.exception.ClosedAtCannotBeBeforeCreatedAt;
+import com.ticketSystem.domain.ticket.exception.ClosedTicketMustHaveAssignee;
+import com.ticketSystem.domain.ticket.exception.ClosedTicketMustHaveClosedAt;
+import com.ticketSystem.domain.ticket.exception.OpenTicketCannotHaveClosedAt;
+import com.ticketSystem.domain.ticket.exception.TicketAlreadyClosed;
+import com.ticketSystem.domain.ticket.exception.TicketIsNotAssignedToAnyone;
+import com.ticketSystem.domain.user.Role;
 import com.ticketSystem.domain.user.User;
 
 public final class Ticket
@@ -53,50 +64,54 @@ public final class Ticket
 
     private void checkInvariants()
     {
-        if (status == Status.CLOSED && closedAt == null)
-            throw new IllegalStateException("Closed ticket must have a closedAt timestamp.");
+        if (this.status == Status.CLOSED && this.closedAt == null)
+            throw new ClosedTicketMustHaveClosedAt();
 
-        if (status != Status.CLOSED && closedAt != null)
-            throw new IllegalStateException("Open ticket cannot have a closedAt timestamp.");
+        if (this.status != Status.CLOSED && this.closedAt != null)
+            throw new OpenTicketCannotHaveClosedAt();
 
-        if (status == Status.CLOSED && assignee == null)
-            throw new IllegalStateException("Closed ticket must have an assignee.");
+        if (this.status == Status.CLOSED && this.assignee == null)
+            throw new ClosedTicketMustHaveAssignee();
 
-        if (closedAt != null && closedAt.isBefore(createdAt))
-            throw new IllegalStateException("ClosedAt timestamp cannot be before CreatedAt timestamp.");
+        if (this.closedAt != null && this.closedAt.isBefore(createdAt))
+            throw new ClosedAtCannotBeBeforeCreatedAt();
     }
 
     public void assignTo(User assignee)
     {
-        if (isClosed())
-            throw new IllegalStateException("Cannot assign a closed ticket.");
+        if (this.isClosed())
+            throw new CannotAssignClosedTicket();
+
+        if (assignee.getRole() != Role.TECHNICIAN &&
+            assignee.getRole() != Role.ADMIN)
+            throw new AssigneeMustBeTechnicianOrAdmin(assignee.getId());
 
         this.assignee = Objects.requireNonNull(assignee);
     }
 
     public void unassign()
     {
-        if (isClosed())
-            throw new IllegalStateException("Cannot unassign a closed ticket.");
+        if (this.isClosed())
+            throw new CannotUnassignClosedTicket();
 
-        if (assignee == null)
-            throw new IllegalStateException("Ticket is not assigned to anyone.");
+        if (this.assignee == null)
+            throw new TicketIsNotAssignedToAnyone();
 
         this.assignee = null;
     }
 
     public void close(Clock clock)
     {
-        if (isClosed())
-            throw new IllegalStateException("Ticket is already closed.");
+        if (this.isClosed())
+            throw new TicketAlreadyClosed();
 
-        if (assignee == null)
-            throw new IllegalStateException("Cannot close a ticket without an assignee.");
+        if (this.assignee == null)
+            throw new CannotCloseTicketWithoutAssignee();
 
         LocalDateTime now = LocalDateTime.now(clock);
 
         if (now.isBefore(this.createdAt))
-            throw new IllegalStateException("ClosedAt timestamp cannot be before CreatedAt timestamp.");
+            throw new ClosedAtCannotBeBeforeCreatedAt();
 
         this.status = Status.CLOSED;
         this.closedAt = now;
@@ -104,82 +119,82 @@ public final class Ticket
 
     public boolean isClosed()
     {
-        return status == Status.CLOSED;
+        return this.status == Status.CLOSED;
     }
 
     public LocalDateTime getDeadline()
     {
-        return createdAt.plus(priority.getDuration());
+        return this.createdAt.plus(this.priority.getDuration());
     }
 
     public void addComment(Comment comment)
     {
-        if (isClosed())
-            throw new IllegalStateException("Ticket is already closed.");
+        if (this.isClosed())
+            throw new TicketAlreadyClosed();
 
         this.comments.add(Objects.requireNonNull(comment));
     }
 
     public void addComments(List<Comment> comments)
     {
-        if (isClosed())
-            throw new IllegalStateException("Ticket is already closed.");
+        if (this.isClosed())
+            throw new TicketAlreadyClosed();
 
         this.comments.addAll(Objects.requireNonNull(comments));
     }
 
     public String getId()
     {
-        return id;
+        return this.id;
     }
 
     public String getTitle()
     {
-        return title;
+        return this.title;
     }
 
     public String getDescription()
     {
-        return description;
+        return this.description;
     }
 
     public Status getStatus()
     {
-        return status;
+        return this.status;
     }
 
     public Priority getPriority()
     {
-        return priority;
+        return this.priority;
     }
 
     public User getAssignee()
     {
-        return assignee;
+        return this.assignee;
     }
 
     public LocalDateTime getClosedAt()
     {
-        return closedAt;
+        return this.closedAt;
     }
 
     public User getRequester()
     {
-        return requester;
+        return this.requester;
     }
 
     public Category getCategory()
     {
-        return category;
+        return this.category;
     }
 
     public LocalDateTime getCreatedAt()
     {
-        return createdAt;
+        return this.createdAt;
     }
 
     public List<Comment> getComments()
     {
-        return List.copyOf(comments);
+        return List.copyOf(this.comments);
     }
 }
