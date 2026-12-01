@@ -1,4 +1,7 @@
+
 package com.ticketSystem.application.usecase.user;
+
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,11 +23,15 @@ import com.ticketSystem.application.port.id.IdGenerator;
 import com.ticketSystem.application.port.security.PasswordManager;
 import com.ticketSystem.application.usecase.user.create.CreateUserInput;
 import com.ticketSystem.application.usecase.user.create.CreateUserUseCase;
+import com.ticketSystem.application.usecase.user.create.exception.AdminAlreadyExists;
 import com.ticketSystem.application.usecase.user.create.exception.EmailAlreadyExists;
+import com.ticketSystem.application.usecase.user.create.exception.UnauthorizedUserCreation;
 import com.ticketSystem.domain.auth.UserCredentials;
 import com.ticketSystem.domain.user.Department;
 import com.ticketSystem.domain.user.Role;
 import com.ticketSystem.domain.user.User;
+import com.ticketSystem.domain.user.UserBuilder;
+import com.ticketSystem.shared.exception.ResourceNotFound;
 
 public class CreateUserUseCaseTest
 {
@@ -55,8 +62,32 @@ public class CreateUserUseCaseTest
             "john.doe@example.com",
             "password",
             Role.REQUESTER,
-            Department.IT
+            Department.IT,
+            null
         );
+    }
+
+    CreateUserInput buildTechnicianInput(String requesterId)
+    {
+        return new CreateUserInput(
+            "John Doe",
+            "john.doe@example.com",
+            "password",
+            Role.TECHNICIAN,
+            Department.IT,
+            requesterId
+        );
+    }
+
+    User buildUser(String id, Role role)
+    {
+        return UserBuilder.of()
+            .id(id)
+            .name("Requester")
+            .email("requester@example.com")
+            .role(role)
+            .department(Department.IT)
+            .build();
     }
 
     @Test
@@ -85,6 +116,100 @@ public class CreateUserUseCaseTest
             )
         );
         verify(passwordManager).hash(input.password());
+    }
+
+    @Test
+    void should_CreateTechnician_When_RequesterIsAdmin()
+    {
+        CreateUserInput input = buildTechnicianInput("admin-id");
+        User admin = buildUser("admin-id", Role.ADMIN);
+
+        when(userRepository.findById("admin-id")).thenReturn(Optional.of(admin));
+        when(userRepository.existsByEmail(input.email())).thenReturn(false);
+        when(idGenerator.generateId()).thenReturn("123");
+        when(passwordManager.hash(input.password())).thenReturn("hashed-password");
+
+        User user = useCase.execute(input);
+
+        assertThat(user.getRole()).isEqualTo(Role.TECHNICIAN);
+        assertThat(user.getId()).isEqualTo("123");
+
+        verify(userRepository).findById("admin-id");
+        verify(userRepository).save(user);
+        verify(userCredentialsRepository).save(any(UserCredentials.class));
+    }
+
+    @Test
+    void should_Throw_When_AdminAlreadyExists()
+    {
+        CreateUserInput input = new CreateUserInput(
+            "Administrator",
+            "admin@example.com",
+            "password",
+            Role.ADMIN,
+            Department.IT,
+            null
+        );
+
+        when(userRepository.existsAdmin()).thenReturn(true);
+
+        assertThatThrownBy(() -> useCase.execute(input))
+            .isInstanceOf(AdminAlreadyExists.class);
+
+        verify(userRepository, never()).save(any(User.class));
+        verify(userCredentialsRepository, never()).save(any(UserCredentials.class));
+        verify(userRepository, never()).existsByEmail(anyString());
+        verify(idGenerator, never()).generateId();
+        verify(passwordManager, never()).hash(anyString());
+    }
+
+    @Test
+    void should_Throw_When_TechnicianIsCreatedWithoutRequesterId()
+    {
+        CreateUserInput input = buildTechnicianInput(null);
+
+        assertThatThrownBy(() -> useCase.execute(input))
+            .isInstanceOf(UnauthorizedUserCreation.class);
+
+        verify(userRepository, never()).findById(anyString());
+        verify(userRepository, never()).save(any(User.class));
+        verify(userCredentialsRepository, never()).save(any(UserCredentials.class));
+        verify(idGenerator, never()).generateId();
+        verify(passwordManager, never()).hash(anyString());
+    }
+
+    @Test
+    void should_Throw_When_RequesterDoesNotExist()
+    {
+        CreateUserInput input = buildTechnicianInput("requester-id");
+
+        when(userRepository.findById("requester-id")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> useCase.execute(input))
+            .isInstanceOf(ResourceNotFound.class);
+
+        verify(userRepository, never()).save(any(User.class));
+        verify(userCredentialsRepository, never()).save(any(UserCredentials.class));
+        verify(idGenerator, never()).generateId();
+        verify(passwordManager, never()).hash(anyString());
+    }
+
+    @Test
+    void should_Throw_When_RequesterIsNotAdmin()
+    {
+        CreateUserInput input = buildTechnicianInput("requester-id");
+        User requester = buildUser("requester-id", Role.REQUESTER);
+
+        when(userRepository.findById("requester-id"))
+            .thenReturn(Optional.of(requester));
+
+        assertThatThrownBy(() -> useCase.execute(input))
+            .isInstanceOf(UnauthorizedUserCreation.class);
+
+        verify(userRepository, never()).save(any(User.class));
+        verify(userCredentialsRepository, never()).save(any(UserCredentials.class));
+        verify(idGenerator, never()).generateId();
+        verify(passwordManager, never()).hash(anyString());
     }
 
     @Test
