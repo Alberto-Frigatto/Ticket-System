@@ -41,4 +41,10 @@ public final class DefaultUserRepository implements UserRepository
     {
         return this.jpaRepository.findByEmail(email).map(this.mapper::toEntity);
     }
+
+    @Override
+    public boolean existsAdmin()
+    {
+        return this.jpaRepository.existsAdmin();
+    }
 }
