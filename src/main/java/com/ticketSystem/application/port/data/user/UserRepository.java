@@ -8,6 +8,7 @@ public interface UserRepository
 {
     void save(User user);
     boolean existsByEmail(String email);
+    boolean existsAdmin();
     Optional<User> findById(String id);
     Optional<User> findByEmail(String email);
 }
