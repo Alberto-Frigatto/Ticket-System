@@ -5,18 +5,16 @@ import java.util.Set;
 
 public abstract class AppException extends RuntimeException
 {
-    private final String type;
     private final String title;
     private final String detail;
     private final Set<String> causes;
     private final Set<String> solutions;
-    private Map<String, Object> extensions;
+    private Map<String, ?> extensions;
 
     public AppException(ExceptionDefinition definition)
     {
         super(definition.detail());
 
-        this.type = this.toKebabCase(definition.title());
         this.title = definition.title();
         this.detail = definition.detail();
         this.causes = definition.causes();
@@ -24,30 +22,15 @@ public abstract class AppException extends RuntimeException
         this.extensions = Map.of();
     }
 
-    public AppException(ExceptionDefinition definition, Map<String, Object> extensions)
+    public AppException(ExceptionDefinition definition, Map<String, ?> extensions)
     {
         super(definition.detail());
 
-        this.type = this.toKebabCase(definition.title());
         this.title = definition.title();
         this.detail = definition.detail();
         this.causes = definition.causes();
         this.solutions = definition.solutions();
         this.extensions = Map.copyOf(extensions);
-    }
-
-    private String toKebabCase(String type)
-    {
-        return type
-            .replaceAll("([a-z])([A-Z])", "$1-$2")
-            .replaceAll("[\\s_]+", "-")
-            .replaceAll("[^a-z-]", "")
-            .toLowerCase();
-    }
-
-    public String getType()
-    {
-        return type;
     }
 
     public String getTitle()
@@ -70,7 +53,7 @@ public abstract class AppException extends RuntimeException
         return solutions;
     }
 
-    public Map<String, Object> getExtensions()
+    public Map<String, ?> getExtensions()
     {
         return extensions;
     }
