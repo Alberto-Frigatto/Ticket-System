@@ -22,7 +22,7 @@ public final class User
     ) {
         this.id = Objects.requireNonNull(id);
         this.name = Objects.requireNonNull(name);
-        this.email = Objects.requireNonNull(email);
+        this.email = Objects.requireNonNull(email).toLowerCase();
         this.role = Objects.requireNonNull(role);
         this.department = Objects.requireNonNull(department);
     }
