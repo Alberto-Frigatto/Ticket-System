@@ -1,4 +1,4 @@
-package com.ticketSystem.web.shared.exception.handler;
+package com.ticketSystem.web.exception.response;
 
 import java.io.IOException;
 import java.net.URI;
@@ -19,12 +19,12 @@ import jakarta.servlet.http.HttpServletResponse;
 import tools.jackson.databind.ObjectMapper;
 
 @Component
-public final class ExceptionResponseBuilder
+public final class ProblemDetailsResponseBuilder
 {
     private final Clock clock;
     private final ObjectMapper objectMapper;
 
-    public ExceptionResponseBuilder(Clock clock, ObjectMapper objectMapper)
+    public ProblemDetailsResponseBuilder(Clock clock, ObjectMapper objectMapper)
     {
         this.clock = clock;
         this.objectMapper = objectMapper;

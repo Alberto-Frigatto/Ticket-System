@@ -1,4 +1,4 @@
-package com.ticketSystem.web.shared.exception.handler.security;
+package com.ticketSystem.web.exception.handler;
 
 import java.io.IOException;
 
@@ -7,9 +7,9 @@ import org.springframework.security.oauth2.jwt.JwtValidationException;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.stereotype.Component;
 
-import com.ticketSystem.web.shared.exception.AccessTokenExpired;
-import com.ticketSystem.web.shared.exception.AuthenticationRequired;
-import com.ticketSystem.web.shared.exception.handler.ExceptionResponseBuilder;
+import com.ticketSystem.web.exception.AccessTokenExpired;
+import com.ticketSystem.web.exception.AuthenticationRequired;
+import com.ticketSystem.web.exception.response.ProblemDetailsResponseBuilder;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -17,9 +17,9 @@ import jakarta.servlet.http.HttpServletResponse;
 @Component
 public final class CustomAuthenticationEntryPoint implements AuthenticationEntryPoint
 {
-    private final ExceptionResponseBuilder responseBuilder;
+    private final ProblemDetailsResponseBuilder responseBuilder;
 
-    public CustomAuthenticationEntryPoint(ExceptionResponseBuilder responseBuilder)
+    public CustomAuthenticationEntryPoint(ProblemDetailsResponseBuilder responseBuilder)
     {
         this.responseBuilder = responseBuilder;
     }
@@ -56,12 +56,29 @@ public final class CustomAuthenticationEntryPoint implements AuthenticationEntry
         {
             if (cause instanceof JwtValidationException validationException)
             {
-                return validationException.getMessage().contains("Jwt expired at ");
+                if (containsExpiredMessage(validationException.getMessage()))
+                {
+                    return true;
+                }
+
+                for (var error : validationException.getErrors())
+                {
+                    if (containsExpiredMessage(error.getDescription()))
+                    {
+                        return true;
+                    }
+                }
             }
 
             cause = cause.getCause();
         }
 
         return false;
+    }
+
+    private boolean containsExpiredMessage(String message)
+    {
+        return message != null
+            && message.contains("Jwt expired at ");
     }
 }

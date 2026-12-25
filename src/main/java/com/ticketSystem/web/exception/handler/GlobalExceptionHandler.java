@@ -1,4 +1,4 @@
-package com.ticketSystem.web.shared.exception.handler;
+package com.ticketSystem.web.exception.handler;
 
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -12,19 +12,20 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import com.ticketSystem.shared.exception.core.AppException;
-import com.ticketSystem.web.shared.exception.HttpMethodNotAllowed;
-import com.ticketSystem.web.shared.exception.InternalServerError;
-import com.ticketSystem.web.shared.exception.InvalidRequestBody;
-import com.ticketSystem.web.shared.exception.InvalidRequestData;
+import com.ticketSystem.web.exception.HttpMethodNotAllowed;
+import com.ticketSystem.web.exception.InternalServerError;
+import com.ticketSystem.web.exception.InvalidRequestBody;
+import com.ticketSystem.web.exception.InvalidRequestData;
+import com.ticketSystem.web.exception.response.ProblemDetailsResponseBuilder;
 
 import jakarta.servlet.http.HttpServletRequest;
 
 @RestControllerAdvice
 public final class GlobalExceptionHandler
 {
-    private final ExceptionResponseBuilder responseBuilder;
+    private final ProblemDetailsResponseBuilder responseBuilder;
 
-    public GlobalExceptionHandler(ExceptionResponseBuilder responseBuilder)
+    public GlobalExceptionHandler(ProblemDetailsResponseBuilder responseBuilder)
     {
         this.responseBuilder = responseBuilder;
     }
