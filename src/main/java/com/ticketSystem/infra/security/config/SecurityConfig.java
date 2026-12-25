@@ -8,8 +8,8 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
 
-import com.ticketSystem.web.shared.exception.handler.security.CustomAccessDeniedHandler;
-import com.ticketSystem.web.shared.exception.handler.security.CustomAuthenticationEntryPoint;
+import com.ticketSystem.web.exception.handler.CustomAccessDeniedHandler;
+import com.ticketSystem.web.exception.handler.CustomAuthenticationEntryPoint;
 
 import jakarta.servlet.DispatcherType;
 
@@ -40,9 +40,7 @@ public class SecurityConfig
             )
             .authorizeHttpRequests(authorize -> authorize
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                .requestMatchers(HttpMethod.POST, "/requesters").permitAll()
                 .requestMatchers(HttpMethod.POST, "/technicians").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.POST, "/auth/login").permitAll()
                 .requestMatchers(HttpMethod.POST, "/tickets").hasRole("REQUESTER")
                 .anyRequest().permitAll()
             )
