@@ -1,9 +1,12 @@
 package com.ticketSystem.infra.id;
 
+import org.springframework.stereotype.Component;
+
 import com.ticketSystem.application.port.id.IdGenerator;
 
 import de.huxhorn.sulky.ulid.ULID;
 
+@Component
 public class UlidManager implements IdGenerator
 {
     private static final ULID ulid = new ULID();
