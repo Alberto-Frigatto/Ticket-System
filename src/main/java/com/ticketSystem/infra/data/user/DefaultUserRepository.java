@@ -2,11 +2,14 @@ package com.ticketSystem.infra.data.user;
 
 import java.util.Optional;
 
+import org.springframework.stereotype.Component;
+
 import com.ticketSystem.application.port.data.user.UserRepository;
 import com.ticketSystem.domain.user.User;
 import com.ticketSystem.infra.data.user.jpa.mapper.UserJpaMapper;
 import com.ticketSystem.infra.data.user.jpa.repository.UserJpaRepository;
 
+@Component
 public final class DefaultUserRepository implements UserRepository
 {
     private final UserJpaRepository jpaRepository;
