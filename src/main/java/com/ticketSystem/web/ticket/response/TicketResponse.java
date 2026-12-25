@@ -4,23 +4,22 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import com.ticketSystem.domain.ticket.Category;
-import com.ticketSystem.domain.ticket.Comment;
 import com.ticketSystem.domain.ticket.Priority;
 import com.ticketSystem.domain.ticket.Status;
 import com.ticketSystem.domain.ticket.Ticket;
-import com.ticketSystem.domain.user.User;
+import com.ticketSystem.web.user.response.UserResponse;
 
 public record TicketResponse(
     String id,
-    User requester,
+    UserResponse requester,
     Category category,
     LocalDateTime createdAt,
-    List<Comment> comments,
+    List<CommentResponse> comments,
     String title,
     String description,
     Status status,
     Priority priority,
-    User assignee,
+    UserResponse assignee,
     LocalDateTime closedAt,
     LocalDateTime deadline
 ) {
@@ -28,15 +27,15 @@ public record TicketResponse(
     {
         return new TicketResponse(
             ticket.getId(),
-            ticket.getRequester(),
+            UserResponse.fromEntity(ticket.getRequester()),
             ticket.getCategory(),
             ticket.getCreatedAt(),
-            ticket.getComments(),
+            ticket.getComments().stream().map(CommentResponse::fromEntity).toList(),
             ticket.getTitle(),
             ticket.getDescription(),
             ticket.getStatus(),
             ticket.getPriority(),
-            ticket.getAssignee(),
+            ticket.getAssignee() != null ? UserResponse.fromEntity(ticket.getAssignee()) : null,
             ticket.getClosedAt(),
             ticket.getDeadline()
         );
