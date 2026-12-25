@@ -3,11 +3,11 @@ package com.ticketSystem.web.ticket.response;
 import java.time.LocalDateTime;
 
 import com.ticketSystem.domain.ticket.Comment;
-import com.ticketSystem.domain.user.User;
+import com.ticketSystem.web.user.response.UserResponse;
 
 public record CommentResponse(
     String id,
-    User author,
+    UserResponse author,
     String content,
     LocalDateTime createdAt
 ) {
@@ -15,7 +15,7 @@ public record CommentResponse(
     {
         return new CommentResponse(
             comment.getId(),
-            comment.getAuthor(),
+            UserResponse.fromEntity(comment.getAuthor()),
             comment.getContent(),
             comment.getCreatedAt()
         );
