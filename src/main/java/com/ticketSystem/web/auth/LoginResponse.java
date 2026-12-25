@@ -1,4 +1,4 @@
-package com.ticketSystem.web.auth.response;
+package com.ticketSystem.web.auth;
 
 public record LoginResponse(
     String accessToken,

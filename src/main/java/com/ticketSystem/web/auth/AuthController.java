@@ -1,4 +1,4 @@
-package com.ticketSystem.web.auth.controller;
+package com.ticketSystem.web.auth;
 
 
 import jakarta.validation.Valid;
@@ -14,8 +14,6 @@ import org.springframework.web.bind.annotation.RestController;
 import com.ticketSystem.application.usecase.auth.login.LoginUseCase;
 import com.ticketSystem.domain.user.User;
 import com.ticketSystem.infra.security.jwt.JwtTokenGenerator;
-import com.ticketSystem.web.auth.request.LoginRequest;
-import com.ticketSystem.web.auth.response.LoginResponse;
 
 @RestController
 @RequestMapping("/auth")

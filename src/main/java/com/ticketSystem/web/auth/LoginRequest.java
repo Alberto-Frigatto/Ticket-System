@@ -1,4 +1,4 @@
-package com.ticketSystem.web.auth.request;
+package com.ticketSystem.web.auth;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
