@@ -2,11 +2,14 @@ package com.ticketSystem.infra.data.auth;
 
 import java.util.Optional;
 
+import org.springframework.stereotype.Component;
+
 import com.ticketSystem.application.port.data.user.UserCredentialsRepository;
 import com.ticketSystem.domain.auth.UserCredentials;
 import com.ticketSystem.infra.data.auth.jpa.mapper.UserCredentialsJpaMapper;
 import com.ticketSystem.infra.data.auth.jpa.repository.UserCredentialsJpaRepository;
 
+@Component
 public final class DefaultUserCredentialsRepository implements UserCredentialsRepository
 {
     private final UserCredentialsJpaRepository jpaRepository;
