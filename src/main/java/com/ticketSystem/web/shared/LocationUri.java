@@ -1,4 +1,4 @@
-package com.ticketSystem.web.shared.uri;
+package com.ticketSystem.web.shared;
 
 import java.net.URI;
 
