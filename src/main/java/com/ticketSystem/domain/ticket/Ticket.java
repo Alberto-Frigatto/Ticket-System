@@ -7,14 +7,16 @@ import java.util.List;
 import java.util.Objects;
 
 import com.ticketSystem.domain.ticket.exception.AssigneeMustBeTechnicianOrAdmin;
-import com.ticketSystem.domain.ticket.exception.CannotAssignClosedTicket;
+import com.ticketSystem.domain.ticket.exception.CannotAssignInactiveTicket;
 import com.ticketSystem.domain.ticket.exception.CannotCloseTicketWithoutAssignee;
-import com.ticketSystem.domain.ticket.exception.CannotUnassignClosedTicket;
+import com.ticketSystem.domain.ticket.exception.CannotResolveTicketWithoutAssignee;
+import com.ticketSystem.domain.ticket.exception.CannotUnassignInactiveTicket;
 import com.ticketSystem.domain.ticket.exception.ClosedAtCannotBeBeforeCreatedAt;
 import com.ticketSystem.domain.ticket.exception.ClosedTicketMustHaveAssignee;
 import com.ticketSystem.domain.ticket.exception.ClosedTicketMustHaveClosedAt;
 import com.ticketSystem.domain.ticket.exception.OpenTicketCannotHaveClosedAt;
-import com.ticketSystem.domain.ticket.exception.TicketAlreadyClosed;
+import com.ticketSystem.domain.ticket.exception.TicketAlreadyInactive;
+import com.ticketSystem.domain.ticket.exception.TicketCannotBeReopen;
 import com.ticketSystem.domain.ticket.exception.TicketIsNotAssignedToAnyone;
 import com.ticketSystem.domain.user.Role;
 import com.ticketSystem.domain.user.User;
@@ -64,13 +66,13 @@ public final class Ticket
 
     private void checkInvariants()
     {
-        if (this.status == Status.CLOSED && this.closedAt == null)
+        if (this.status.isInactive() && this.closedAt == null)
             throw new ClosedTicketMustHaveClosedAt();
 
-        if (this.status != Status.CLOSED && this.closedAt != null)
+        if (!this.status.isInactive() && this.closedAt != null)
             throw new OpenTicketCannotHaveClosedAt();
 
-        if (this.status == Status.CLOSED && this.assignee == null)
+        if ((this.status == Status.CLOSED || this.status == Status.RESOLVED) && this.assignee == null)
             throw new ClosedTicketMustHaveAssignee();
 
         if (this.closedAt != null && this.closedAt.isBefore(createdAt))
@@ -79,8 +81,8 @@ public final class Ticket
 
     public void assignTo(User assignee)
     {
-        if (this.isClosed())
-            throw new CannotAssignClosedTicket();
+        if (this.status.isInactive())
+            throw new CannotAssignInactiveTicket();
 
         if (assignee.getRole() != Role.TECHNICIAN &&
             assignee.getRole() != Role.ADMIN)
@@ -91,8 +93,8 @@ public final class Ticket
 
     public void unassign()
     {
-        if (this.isClosed())
-            throw new CannotUnassignClosedTicket();
+        if (this.status.isInactive())
+            throw new CannotUnassignInactiveTicket();
 
         if (this.assignee == null)
             throw new TicketIsNotAssignedToAnyone();
@@ -102,8 +104,7 @@ public final class Ticket
 
     public void close(Clock clock)
     {
-        if (this.isClosed())
-            throw new TicketAlreadyClosed();
+        this.ensureActive();
 
         if (this.assignee == null)
             throw new CannotCloseTicketWithoutAssignee();
@@ -117,9 +118,42 @@ public final class Ticket
         this.closedAt = now;
     }
 
-    public boolean isClosed()
+    public void cancel(Clock clock)
     {
-        return this.status == Status.CLOSED;
+        this.ensureActive();
+
+        LocalDateTime now = LocalDateTime.now(clock);
+
+        if (now.isBefore(this.createdAt))
+            throw new ClosedAtCannotBeBeforeCreatedAt();
+
+        this.status = Status.CANCELED;
+        this.closedAt = now;
+    }
+
+    public void resolve(Clock clock)
+    {
+        this.ensureActive();
+
+        if (this.assignee == null)
+            throw new CannotResolveTicketWithoutAssignee();
+
+        LocalDateTime now = LocalDateTime.now(clock);
+
+        if (now.isBefore(this.createdAt))
+            throw new ClosedAtCannotBeBeforeCreatedAt();
+
+        this.status = Status.RESOLVED;
+        this.closedAt = now;
+    }
+
+    public void reopen()
+    {
+        if (!this.status.isReopenable())
+            throw new TicketCannotBeReopen();
+
+        this.status = Status.OPEN;
+        this.closedAt = null;
     }
 
     public LocalDateTime getDeadline()
@@ -129,18 +163,15 @@ public final class Ticket
 
     public void addComment(Comment comment)
     {
-        if (this.isClosed())
-            throw new TicketAlreadyClosed();
+        this.ensureActive();
 
         this.comments.add(Objects.requireNonNull(comment));
     }
 
-    public void addComments(List<Comment> comments)
+    private void ensureActive()
     {
-        if (this.isClosed())
-            throw new TicketAlreadyClosed();
-
-        this.comments.addAll(Objects.requireNonNull(comments));
+        if (this.status.isInactive())
+            throw new TicketAlreadyInactive();
     }
 
     public String getId()
