@@ -3,7 +3,17 @@ package com.ticketSystem.domain.ticket;
 public enum Status
 {
     OPEN,
-    IN_PROGRESS,
     RESOLVED,
-    CLOSED
+    CLOSED,
+    CANCELED;
+
+    public boolean isInactive()
+    {
+        return this != OPEN;
+    }
+
+    public boolean isReopenable()
+    {
+        return this == CLOSED || this == CANCELED;
+    }
 }
