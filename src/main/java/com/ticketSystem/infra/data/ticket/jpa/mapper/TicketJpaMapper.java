@@ -2,6 +2,8 @@ package com.ticketSystem.infra.data.ticket.jpa.mapper;
 
 import java.util.List;
 
+import org.springframework.stereotype.Component;
+
 import com.ticketSystem.domain.ticket.Comment;
 import com.ticketSystem.domain.ticket.Ticket;
 import com.ticketSystem.domain.ticket.TicketBuilder;
@@ -11,6 +13,7 @@ import com.ticketSystem.infra.data.ticket.jpa.entity.TicketJpa;
 import com.ticketSystem.infra.data.user.jpa.mapper.UserJpaMapper;
 import com.ticketSystem.infra.id.UlidManager;
 
+@Component
 public final class TicketJpaMapper extends JpaMapper
 {
     private final UserJpaMapper userJpaMapper;

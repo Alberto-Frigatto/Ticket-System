@@ -3,6 +3,8 @@ package com.ticketSystem.infra.data.ticket;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.stereotype.Component;
+
 import com.ticketSystem.application.port.data.ticket.TicketRepository;
 import com.ticketSystem.domain.ticket.Ticket;
 import com.ticketSystem.infra.data.ticket.jpa.entity.CommentJpa;
@@ -11,6 +13,7 @@ import com.ticketSystem.infra.data.ticket.jpa.mapper.TicketJpaMapper;
 import com.ticketSystem.infra.data.ticket.jpa.repository.CommentJpaRepository;
 import com.ticketSystem.infra.data.ticket.jpa.repository.TicketJpaRepository;
 
+@Component
 public final class DefaultTicketRepository implements TicketRepository
 {
     private final TicketJpaRepository ticketJpaRepository;

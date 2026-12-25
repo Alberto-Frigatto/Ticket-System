@@ -2,11 +2,14 @@ package com.ticketSystem.infra.data.ticket;
 
 import java.util.List;
 
+import org.springframework.stereotype.Component;
+
 import com.ticketSystem.application.port.data.ticket.CommentRepository;
 import com.ticketSystem.domain.ticket.Comment;
 import com.ticketSystem.infra.data.ticket.jpa.mapper.CommentJpaMapper;
 import com.ticketSystem.infra.data.ticket.jpa.repository.CommentJpaRepository;
 
+@Component
 public final class DefaultCommentRepository implements CommentRepository
 {
     private final CommentJpaRepository jpaRepository;
