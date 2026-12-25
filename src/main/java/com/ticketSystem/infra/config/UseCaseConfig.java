@@ -9,6 +9,7 @@ import com.ticketSystem.application.port.data.user.UserRepository;
 import com.ticketSystem.application.port.id.IdGenerator;
 import com.ticketSystem.application.port.data.ticket.CommentRepository;
 import com.ticketSystem.application.port.data.ticket.TicketRepository;
+import com.ticketSystem.application.port.data.transaction.TransactionExecutor;
 import com.ticketSystem.application.port.data.user.UserCredentialsRepository;
 import com.ticketSystem.application.port.security.PasswordManager;
 import com.ticketSystem.application.usecase.auth.login.LoginUseCase;
@@ -16,6 +17,9 @@ import com.ticketSystem.application.usecase.ticket.assign.AssignTechnicianUseCas
 import com.ticketSystem.application.usecase.ticket.comment.add.AddCommentUseCase;
 import com.ticketSystem.application.usecase.ticket.create.CreateTicketUseCase;
 import com.ticketSystem.application.usecase.ticket.get.GetTicketUseCase;
+import com.ticketSystem.application.usecase.ticket.inactivate.InactivateTicketUseCase;
+import com.ticketSystem.application.usecase.ticket.inactivate.TicketInactivationStrategyResolver;
+import com.ticketSystem.application.usecase.ticket.reopen.ReopenTicketUseCase;
 import com.ticketSystem.application.usecase.user.create.CreateUserUseCase;
 
 @Configuration
@@ -26,13 +30,15 @@ public class UseCaseConfig
         IdGenerator idGenerator,
         UserRepository userRepository,
         UserCredentialsRepository userCredentialsRepository,
-        PasswordManager passwordManager
+        PasswordManager passwordManager,
+        TransactionExecutor transactionExecutor
     ) {
         return new CreateUserUseCase(
             idGenerator,
             userRepository,
             userCredentialsRepository,
-            passwordManager
+            passwordManager,
+            transactionExecutor
         );
     }
 
@@ -64,12 +70,10 @@ public class UseCaseConfig
 
     @Bean
     public GetTicketUseCase getTicketUseCase(
-        TicketRepository ticketRepository,
-        CommentRepository commentRepository
+        TicketRepository ticketRepository
     ) {
         return new GetTicketUseCase(
-            ticketRepository,
-            commentRepository
+            ticketRepository
         );
     }
 
@@ -93,5 +97,23 @@ public class UseCaseConfig
         TicketRepository ticketRepository
     ) {
         return new AssignTechnicianUseCase(ticketRepository);
+    }
+
+    @Bean
+    public InactivateTicketUseCase inactivateTicketUseCase(
+        TicketRepository ticketRepository,
+        TicketInactivationStrategyResolver ticketInactivationStrategyResolver
+    ) {
+        return new InactivateTicketUseCase(
+            ticketRepository,
+            ticketInactivationStrategyResolver
+        );
+    }
+
+    @Bean
+    public ReopenTicketUseCase reopenTicketUseCase(
+        TicketRepository ticketRepository
+    ) {
+        return new ReopenTicketUseCase(ticketRepository);
     }
 }
