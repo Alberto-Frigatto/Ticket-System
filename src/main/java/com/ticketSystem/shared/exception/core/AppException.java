@@ -5,52 +5,46 @@ import java.util.Set;
 
 public abstract class AppException extends RuntimeException
 {
-    private final String title;
     private final String detail;
-    private final Set<String> causes;
-    private final Set<String> solutions;
+    private final ExceptionDefinition definition;
     private Map<String, ?> extensions;
 
-    public AppException(ExceptionDefinition definition)
+    public AppException(String detail, ExceptionDefinition definition)
     {
-        super(definition.detail());
+        super(detail);
 
-        this.title = definition.title();
-        this.detail = definition.detail();
-        this.causes = definition.causes();
-        this.solutions = definition.solutions();
+        this.detail = detail;
+        this.definition = definition;
         this.extensions = Map.of();
     }
 
-    public AppException(ExceptionDefinition definition, Map<String, ?> extensions)
+    public AppException(String detail, ExceptionDefinition definition, Map<String, ?> extensions)
     {
-        super(definition.detail());
+        super(detail);
 
-        this.title = definition.title();
-        this.detail = definition.detail();
-        this.causes = definition.causes();
-        this.solutions = definition.solutions();
+        this.detail = detail;
+        this.definition = definition;
         this.extensions = Map.copyOf(extensions);
     }
 
     public String getTitle()
     {
-        return title;
+        return definition.title();
     }
 
     public String getDetail()
     {
-        return detail;
+        return this.detail;
     }
 
     public Set<String> getCauses()
     {
-        return causes;
+        return definition.causes();
     }
 
     public Set<String> getSolutions()
     {
-        return solutions;
+        return definition.solutions();
     }
 
     public Map<String, ?> getExtensions()
