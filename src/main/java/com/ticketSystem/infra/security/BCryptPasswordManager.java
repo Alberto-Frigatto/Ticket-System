@@ -2,9 +2,11 @@ package com.ticketSystem.infra.security;
 
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Component;
 
 import com.ticketSystem.application.port.security.PasswordManager;
 
+@Component
 public final class BCryptPasswordManager implements PasswordManager
 {
     private final PasswordEncoder passwordEncoder;
