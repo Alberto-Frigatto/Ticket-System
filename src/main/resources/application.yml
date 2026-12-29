@@ -1,0 +1,46 @@
+spring:
+  application:
+    name: ticketSystem
+
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/ticket_system}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    show-sql: false
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+  web:
+    error:
+      include-stacktrace: never
+      include-message: never
+      include-binding-errors: never
+
+  mvc:
+    log-request-details: true
+
+
+logging:
+  level:
+    org.springframework.web: DEBUG
+    org.springframework.security: TRACE
+    org.springframework.http: DEBUG
+
+app:
+  initial-admin:
+    name: ${INITIAL_ADMIN_NAME}
+    email: ${INITIAL_ADMIN_EMAIL}
+    password: ${INITIAL_ADMIN_PASSWORD}
+    department: ${INITIAL_ADMIN_DEPARTMENT}
+
+security:
+  jwt:
+    secret: ${JWT_SECRET}
