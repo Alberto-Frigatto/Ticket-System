@@ -3,7 +3,6 @@ package com.ticketSystem.web.controller;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -11,9 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.web.servlet.MockMvc;
 
 import com.ticketSystem.application.usecase.auth.login.LoginInput;
 import com.ticketSystem.application.usecase.auth.login.LoginUseCase;
@@ -25,20 +22,21 @@ import com.ticketSystem.domain.user.UserBuilder;
 import com.ticketSystem.infra.security.jwt.JwtConfig;
 import com.ticketSystem.infra.security.jwt.JwtTokenGenerator;
 import com.ticketSystem.web.TestConfig;
-import com.ticketSystem.web.auth.controller.AuthController;
-import com.ticketSystem.web.shared.exception.handler.ExceptionResponseBuilder;
+import com.ticketSystem.web.auth.AuthController;
+import com.ticketSystem.web.auth.LoginRequest;
+import com.ticketSystem.web.auth.LoginResponse;
 import com.ticketSystem.web.util.ErrorResponseContract;
+import com.ticketSystem.web.util.MockMvcTestHelper;
 
 @WebMvcTest(AuthController.class)
 @Import({
     TestConfig.class,
-    JwtConfig.class,
-    ExceptionResponseBuilder.class
+    JwtConfig.class
 })
 public class AuthControllerTest
 {
     @Autowired
-    MockMvc mockMvc;
+    MockMvcTestHelper mockMvcTestHelper;
 
     @MockitoBean
     LoginUseCase useCase;
@@ -68,24 +66,20 @@ public class AuthControllerTest
 
         when(tokenGenerator.generate(user)).thenReturn("generated code");
 
-        String request = """
-            {
-                "email": "john@example.com",
-                "password": "password123"
-            }
-            """;
+        LoginRequest requestBody = new LoginRequest(
+            "john@example.com",
+            "password123"
+        );
 
-        mockMvc.perform(post("/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(request))
-            .andExpect(status().isOk())
-            .andExpect(content().json("""
-                {
-                    "accessToken": "generated code",
-                    "tokenType": "Bearer",
-                    "expiresIn": 900
-                }
-            """));
+        LoginResponse expectedResponse = new LoginResponse(
+            "generated code",
+            "Bearer",
+            900
+        );
+
+        mockMvcTestHelper.perform(post("/auth/login"), requestBody)
+            .expect(status().isOk())
+            .expectResponse(expectedResponse);
     }
 
     @Test
@@ -94,17 +88,13 @@ public class AuthControllerTest
         when(useCase.execute(any(LoginInput.class)))
             .thenThrow(new InvalidCredentials());
 
-        String request = """
-            {
-                "email": "john@example.com",
-                "password": "wrongPassword"
-            }
-        """;
+        LoginRequest requestBody = new LoginRequest(
+            "john@example.com",
+            "wrongPassword"
+        );
 
-        mockMvc.perform(post("/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(request))
-            .andExpect(status().isUnauthorized())
-            .andExpect(ErrorResponseContract.matchesSimpleError());
+        mockMvcTestHelper.perform(post("/auth/login"), requestBody)
+            .expect(status().isUnauthorized())
+            .expectError(ErrorResponseContract.matchesSimpleError());
     }
 }
