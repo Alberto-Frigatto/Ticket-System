@@ -1,7 +1,7 @@
 package com.ticketSystem.web;
 
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -26,16 +26,12 @@ import com.ticketSystem.shared.exception.ResourceNotFound;
 
 class AuthenticatedUserProviderTest
 {
-    private static final String USER_ID = "01JTEST00000000000000000000";
+    static final String USER_ID = "01JTEST00000000000000000000";
 
-    @Mock
-    UserRepository userRepository;
-
-    @Mock
-    Authentication authentication;
+    @Mock UserRepository userRepository;
+    @Mock Authentication authentication;
 
     AuthenticatedUserProvider provider;
-
     User user;
 
     @BeforeEach
@@ -79,7 +75,7 @@ class AuthenticatedUserProviderTest
 
         User result = provider.getAuthenticatedUser();
 
-        assertSame(user, result);
+        assertThat(user).isEqualTo(result);
 
         verify(userRepository).findById(USER_ID);
     }
@@ -90,10 +86,8 @@ class AuthenticatedUserProviderTest
         when(userRepository.findById(USER_ID))
             .thenReturn(Optional.empty());
 
-        assertThrows(
-            ResourceNotFound.class,
-            () -> provider.getAuthenticatedUser()
-        );
+        assertThatThrownBy(() -> provider.getAuthenticatedUser())
+            .isInstanceOf(ResourceNotFound.class);
 
         verify(userRepository).findById(USER_ID);
     }
