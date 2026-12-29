@@ -1,4 +1,4 @@
-package com.ticketSystem.entity;
+package com.ticketSystem.domain;
 
 import org.junit.jupiter.api.Test;
 

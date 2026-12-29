@@ -1,4 +1,4 @@
-package com.ticketSystem.entity;
+package com.ticketSystem.domain;
 
 import java.time.LocalDateTime;
 

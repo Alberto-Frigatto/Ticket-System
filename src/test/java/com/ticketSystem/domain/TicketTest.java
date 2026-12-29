@@ -1,4 +1,4 @@
-package com.ticketSystem.entity;
+package com.ticketSystem.domain;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -16,14 +16,16 @@ import com.ticketSystem.domain.ticket.Priority;
 import com.ticketSystem.domain.ticket.Status;
 import com.ticketSystem.domain.ticket.Ticket;
 import com.ticketSystem.domain.ticket.TicketBuilder;
-import com.ticketSystem.domain.ticket.exception.CannotAssignClosedTicket;
+import com.ticketSystem.domain.ticket.exception.AssigneeMustBeTechnicianOrAdmin;
+import com.ticketSystem.domain.ticket.exception.CannotAssignInactiveTicket;
 import com.ticketSystem.domain.ticket.exception.CannotCloseTicketWithoutAssignee;
-import com.ticketSystem.domain.ticket.exception.CannotUnassignClosedTicket;
+import com.ticketSystem.domain.ticket.exception.CannotResolveTicketWithoutAssignee;
+import com.ticketSystem.domain.ticket.exception.CannotUnassignInactiveTicket;
 import com.ticketSystem.domain.ticket.exception.ClosedAtCannotBeBeforeCreatedAt;
 import com.ticketSystem.domain.ticket.exception.ClosedTicketMustHaveAssignee;
 import com.ticketSystem.domain.ticket.exception.ClosedTicketMustHaveClosedAt;
 import com.ticketSystem.domain.ticket.exception.OpenTicketCannotHaveClosedAt;
-import com.ticketSystem.domain.ticket.exception.TicketAlreadyClosed;
+import com.ticketSystem.domain.ticket.exception.TicketAlreadyInactive;
 import com.ticketSystem.domain.ticket.exception.TicketIsNotAssignedToAnyone;
 import com.ticketSystem.domain.user.Department;
 import com.ticketSystem.domain.user.Role;
@@ -32,7 +34,7 @@ import com.ticketSystem.domain.user.UserBuilder;
 
 class TicketTest
 {
-    User createUser()
+    User createRequester()
     {
         return UserBuilder.of()
             .id("user-123")
@@ -79,8 +81,8 @@ class TicketTest
     Ticket createClosedTicket()
     {
         return createTicket(
-            createUser(),
-            createUser(),
+            createRequester(),
+            createRequester(),
             Status.CLOSED,
             CREATED_AT.plusHours(1),
             CREATED_AT
@@ -97,8 +99,8 @@ class TicketTest
     @Test
     void should_CreateTicket_When_ValidDataIsProvided()
     {
-        User requester = createUser();
-        User assignee = createUser();
+        User requester = createRequester();
+        User assignee = createRequester();
 
         Ticket ticket = createTicket(
             requester,
@@ -131,7 +133,7 @@ class TicketTest
                 .description("The computer does not turn on.")
                 .status(Status.OPEN)
                 .priority(Priority.HIGH)
-                .requester(createUser())
+                .requester(createRequester())
                 .category(Category.HARDWARE)
                 .createdAt(CREATED_AT)
                 .build()
@@ -148,7 +150,7 @@ class TicketTest
                 .description("The computer does not turn on.")
                 .status(Status.OPEN)
                 .priority(Priority.HIGH)
-                .requester(createUser())
+                .requester(createRequester())
                 .category(Category.HARDWARE)
                 .createdAt(CREATED_AT)
                 .build()
@@ -165,7 +167,7 @@ class TicketTest
                 .description(null)
                 .status(Status.OPEN)
                 .priority(Priority.HIGH)
-                .requester(createUser())
+                .requester(createRequester())
                 .category(Category.HARDWARE)
                 .createdAt(CREATED_AT)
                 .build()
@@ -182,7 +184,7 @@ class TicketTest
                 .description("The computer does not turn on.")
                 .status(null)
                 .priority(Priority.HIGH)
-                .requester(createUser())
+                .requester(createRequester())
                 .category(Category.HARDWARE)
                 .createdAt(CREATED_AT)
                 .build()
@@ -199,7 +201,7 @@ class TicketTest
                 .description("The computer does not turn on.")
                 .status(Status.OPEN)
                 .priority(null)
-                .requester(createUser())
+                .requester(createRequester())
                 .category(Category.HARDWARE)
                 .createdAt(CREATED_AT)
                 .build()
@@ -233,7 +235,7 @@ class TicketTest
                 .description("The computer does not turn on.")
                 .status(Status.OPEN)
                 .priority(Priority.HIGH)
-                .requester(createUser())
+                .requester(createRequester())
                 .category(null)
                 .createdAt(CREATED_AT)
                 .build()
@@ -250,7 +252,7 @@ class TicketTest
                 .description("The computer does not turn on.")
                 .status(Status.OPEN)
                 .priority(Priority.HIGH)
-                .requester(createUser())
+                .requester(createRequester())
                 .category(Category.HARDWARE)
                 .createdAt(null)
                 .build()
@@ -262,8 +264,8 @@ class TicketTest
     {
         assertThatThrownBy(() ->
             createTicket(
-                createUser(),
-                createUser(),
+                createRequester(),
+                createRequester(),
                 Status.CLOSED,
                 null,
                 CREATED_AT
@@ -276,8 +278,8 @@ class TicketTest
     {
         assertThatThrownBy(() ->
             createTicket(
-                createUser(),
-                createUser(),
+                createRequester(),
+                createRequester(),
                 Status.OPEN,
                 CREATED_AT.plusHours(1),
                 CREATED_AT
@@ -290,7 +292,7 @@ class TicketTest
     {
         assertThatThrownBy(() ->
             createTicket(
-                createUser(),
+                createRequester(),
                 null,
                 Status.CLOSED,
                 CREATED_AT.plusHours(1),
@@ -304,8 +306,8 @@ class TicketTest
     {
         assertThatThrownBy(() ->
             createTicket(
-                createUser(),
-                createUser(),
+                createRequester(),
+                createRequester(),
                 Status.CLOSED,
                 CREATED_AT.minusHours(1),
                 CREATED_AT
@@ -316,7 +318,7 @@ class TicketTest
     @Test
     void should_AssignTicket_When_TicketIsOpen()
     {
-        User requester = createUser();
+        User requester = createRequester();
         User assignee = createTechnician();
 
         Ticket ticket = createTicket(
@@ -336,7 +338,7 @@ class TicketTest
     void should_Throw_When_AssigningNullUser()
     {
         Ticket ticket = createTicket(
-            createUser(),
+            createRequester(),
             null,
             Status.OPEN,
             null,
@@ -348,21 +350,36 @@ class TicketTest
     }
 
     @Test
-    void should_Throw_When_AssigningClosedTicket()
+    void should_Throw_When_AssigningInactiveTicket()
     {
         Ticket ticket = createClosedTicket();
 
-        assertThatThrownBy(() -> ticket.assignTo(createUser()))
-            .isInstanceOf(CannotAssignClosedTicket.class);
+        assertThatThrownBy(() -> ticket.assignTo(createRequester()))
+            .isInstanceOf(CannotAssignInactiveTicket.class);
+    }
+
+    @Test
+    void should_Throw_When_AssigningRequesterUser()
+    {
+        Ticket ticket = createTicket(
+            createRequester(),
+            null,
+            Status.OPEN,
+            null,
+            CREATED_AT
+        );
+
+        assertThatThrownBy(() -> ticket.assignTo(createRequester()))
+            .isInstanceOf(AssigneeMustBeTechnicianOrAdmin.class);
     }
 
     @Test
     void should_UnassignTicket_When_TicketIsAssigned()
     {
-        User assignee = createUser();
+        User assignee = createRequester();
 
         Ticket ticket = createTicket(
-            createUser(),
+            createRequester(),
             assignee,
             Status.OPEN,
             null,
@@ -378,7 +395,7 @@ class TicketTest
     void should_Throw_When_UnassigningUnassignedTicket()
     {
         Ticket ticket = createTicket(
-            createUser(),
+            createRequester(),
             null,
             Status.OPEN,
             null,
@@ -395,15 +412,15 @@ class TicketTest
         Ticket ticket = createClosedTicket();
 
         assertThatThrownBy(ticket::unassign)
-            .isInstanceOf(CannotUnassignClosedTicket.class);
+            .isInstanceOf(CannotUnassignInactiveTicket.class);
     }
 
     @Test
     void should_CloseTicket_When_TicketIsAssigned()
     {
         Ticket ticket = createTicket(
-            createUser(),
-            createUser(),
+            createRequester(),
+            createRequester(),
             Status.OPEN,
             null,
             CREATED_AT
@@ -411,7 +428,6 @@ class TicketTest
 
         ticket.close(CLOCK);
 
-        assertThat(ticket.isClosed()).isTrue();
         assertThat(ticket.getStatus()).isEqualTo(Status.CLOSED);
         assertThat(ticket.getClosedAt()).isEqualTo(CREATED_AT.plusHours(1));
     }
@@ -420,7 +436,7 @@ class TicketTest
     void should_Throw_When_ClosingUnassignedTicket()
     {
         Ticket ticket = createTicket(
-            createUser(),
+            createRequester(),
             null,
             Status.OPEN,
             null,
@@ -437,7 +453,7 @@ class TicketTest
         Ticket ticket = createClosedTicket();
 
         assertThatThrownBy(() -> ticket.close(CLOCK))
-            .isInstanceOf(TicketAlreadyClosed.class);
+            .isInstanceOf(TicketAlreadyInactive.class);
     }
 
     @Test
@@ -449,8 +465,8 @@ class TicketTest
         );
 
         Ticket ticket = createTicket(
-            createUser(),
-            createUser(),
+            createRequester(),
+            createRequester(),
             Status.OPEN,
             null,
             CREATED_AT
@@ -464,7 +480,7 @@ class TicketTest
     void should_ReturnDeadline_BasedOnPriorityAndCreationDate()
     {
         Ticket ticket = createTicket(
-            createUser(),
+            createRequester(),
             null,
             Status.OPEN,
             null,
@@ -476,32 +492,10 @@ class TicketTest
     }
 
     @Test
-    void should_ReturnTrue_When_TicketIsClosed()
-    {
-        Ticket ticket = createClosedTicket();
-
-        assertThat(ticket.isClosed()).isTrue();
-    }
-
-    @Test
-    void should_ReturnFalse_When_TicketIsOpen()
-    {
-        Ticket ticket = createTicket(
-            createUser(),
-            null,
-            Status.OPEN,
-            null,
-            CREATED_AT
-        );
-
-        assertThat(ticket.isClosed()).isFalse();
-    }
-
-    @Test
     void should_addComment_When_ValidCommentIsProvided()
     {
         Ticket ticket = createTicket(
-            createUser(),
+            createRequester(),
             null,
             Status.OPEN,
             null,
@@ -510,7 +504,7 @@ class TicketTest
 
         Comment comment = new Comment(
             "123",
-            createUser(),
+            createRequester(),
             "This is a comment.",
             LocalDateTime.now(CLOCK)
         );
@@ -518,5 +512,120 @@ class TicketTest
         ticket.addComment(comment);
 
         assertThat(ticket.getComments()).containsExactly(comment);
+    }
+
+    @Test
+    void should_CancelTicket_When_TicketIsOpen()
+    {
+        Ticket ticket = createTicket(
+            createRequester(),
+            null,
+            Status.OPEN,
+            null,
+            CREATED_AT
+        );
+
+        ticket.cancel(CLOCK);
+
+        assertThat(ticket.getStatus()).isEqualTo(Status.CANCELED);
+        assertThat(ticket.getClosedAt()).isEqualTo(CREATED_AT.plusHours(1));
+    }
+
+    @Test
+    void should_Throw_When_CancelingAlreadyCanceledTicket()
+    {
+        Ticket ticket = createTicket(
+            createRequester(),
+            null,
+            Status.OPEN,
+            null,
+            CREATED_AT
+        );
+
+        ticket.cancel(CLOCK);
+
+        assertThatThrownBy(() -> ticket.cancel(CLOCK))
+            .isInstanceOf(TicketAlreadyInactive.class);
+    }
+
+    @Test
+    void should_Throw_When_CancelingWithClockBeforeCreation()
+    {
+        Clock clock = Clock.fixed(
+            CREATED_AT.minusHours(1).toInstant(ZoneOffset.UTC),
+            ZoneOffset.UTC
+        );
+
+        Ticket ticket = createTicket(
+            createRequester(),
+            createRequester(),
+            Status.OPEN,
+            null,
+            CREATED_AT
+        );
+
+        assertThatThrownBy(() -> ticket.cancel(clock))
+            .isInstanceOf(ClosedAtCannotBeBeforeCreatedAt.class);
+    }
+
+    @Test
+    void should_ResolveTicket_When_TicketIsAssigned()
+    {
+        Ticket ticket = createTicket(
+            createRequester(),
+            createRequester(),
+            Status.OPEN,
+            null,
+            CREATED_AT
+        );
+
+        ticket.resolve(CLOCK);
+
+        assertThat(ticket.getStatus()).isEqualTo(Status.RESOLVED);
+        assertThat(ticket.getClosedAt()).isEqualTo(CREATED_AT.plusHours(1));
+    }
+
+    @Test
+    void should_Throw_When_ResolvingUnassignedTicket()
+    {
+        Ticket ticket = createTicket(
+            createRequester(),
+            null,
+            Status.OPEN,
+            null,
+            CREATED_AT
+        );
+
+        assertThatThrownBy(() -> ticket.resolve(CLOCK))
+            .isInstanceOf(CannotResolveTicketWithoutAssignee.class);
+    }
+
+    @Test
+    void should_Throw_When_ResolvingAlreadyClosedTicket()
+    {
+        Ticket ticket = createClosedTicket();
+
+        assertThatThrownBy(() -> ticket.resolve(CLOCK))
+            .isInstanceOf(TicketAlreadyInactive.class);
+    }
+
+    @Test
+    void should_Throw_When_ResolvingWithClockBeforeCreation()
+    {
+        Clock clock = Clock.fixed(
+            CREATED_AT.minusHours(1).toInstant(ZoneOffset.UTC),
+            ZoneOffset.UTC
+        );
+
+        Ticket ticket = createTicket(
+            createRequester(),
+            createRequester(),
+            Status.OPEN,
+            null,
+            CREATED_AT
+        );
+
+        assertThatThrownBy(() -> ticket.resolve(clock))
+            .isInstanceOf(ClosedAtCannotBeBeforeCreatedAt.class);
     }
 }
