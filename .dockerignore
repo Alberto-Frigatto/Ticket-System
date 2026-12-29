@@ -1,0 +1,9 @@
+.git
+.github
+.idea
+.vscode
+.mvn
+src
+*.iml
+compose.yml
+.env
