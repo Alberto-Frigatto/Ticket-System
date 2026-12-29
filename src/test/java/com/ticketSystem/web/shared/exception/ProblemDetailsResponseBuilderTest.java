@@ -1,8 +1,6 @@
 package com.ticketSystem.web.shared.exception;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -26,12 +24,12 @@ import org.springframework.http.ResponseEntity;
 import com.ticketSystem.shared.exception.ResourceNotFound;
 import com.ticketSystem.shared.exception.core.AppException;
 import com.ticketSystem.shared.exception.core.ExceptionDefinition;
-import com.ticketSystem.web.shared.exception.handler.AppExceptionMap;
-import com.ticketSystem.web.shared.exception.handler.ExceptionResponseBuilder;
+import com.ticketSystem.web.exception.response.AppExceptionMap;
+import com.ticketSystem.web.exception.response.ProblemDetailsResponseBuilder;
 
 import tools.jackson.databind.ObjectMapper;
 
-class ExceptionResponseBuilderTest
+class ProblemDetailsResponseBuilderTest
 {
     static final Instant FIXED_INSTANT = Instant.parse("2026-11-29T15:00:00Z");
 
@@ -39,7 +37,7 @@ class ExceptionResponseBuilderTest
 
     Clock clock;
     ObjectMapper objectMapper;
-    ExceptionResponseBuilder responseBuilder;
+    ProblemDetailsResponseBuilder responseBuilder;
     MockHttpServletRequest request;
 
     @BeforeEach
@@ -48,7 +46,7 @@ class ExceptionResponseBuilderTest
         clock = Clock.fixed(FIXED_INSTANT, ZoneOffset.UTC);
         objectMapper = mock(ObjectMapper.class);
 
-        responseBuilder = new ExceptionResponseBuilder(
+        responseBuilder = new ProblemDetailsResponseBuilder(
             clock,
             objectMapper
         );
@@ -72,27 +70,23 @@ class ExceptionResponseBuilderTest
 
         ProblemDetail problem = response.getBody();
 
-        assertNotNull(problem);
+        assertThat(problem).isNotNull();
 
-        assertEquals(
-            AppExceptionMap.getHttpStatus(exception),
-            response.getStatusCode()
-        );
+        assertThat(response.getStatusCode())
+            .isEqualTo(AppExceptionMap.getHttpStatus(exception));
 
-        assertEquals("Resource not found.", problem.getTitle());
-        assertEquals("The resource 'Ticket' with ID '123' was not found.", problem.getDetail());
+        assertThat(problem.getTitle())
+            .isEqualTo("Resource not found.");
 
-        assertEquals(
-            CONTEXT_PATH + "/errors/" + AppExceptionMap.getType(exception),
-            problem.getType().getPath()
-        );
+        assertThat(problem.getDetail())
+            .isEqualTo("The resource 'Ticket' with ID '123' was not found.");
 
-        assertEquals(
-            FIXED_INSTANT.toString(),
-            problem.getProperties().get("timestamp")
-        );
+        assertThat(problem.getType().getPath())
+            .isEqualTo(CONTEXT_PATH + "/errors/" + AppExceptionMap.getType(exception));
 
-        assertNull(problem.getProperties().get("extensions"));
+        assertThat(problem.getProperties())
+            .containsEntry("timestamp", FIXED_INSTANT.toString())
+            .doesNotContainKey("extensions");
     }
 
     @Test
@@ -103,9 +97,9 @@ class ExceptionResponseBuilderTest
             public TestException()
             {
                 super(
+                    "description",
                     new ExceptionDefinition(
                         "title",
-                        "description",
                         Set.of("cause"),
                         Set.of("solution")
                     ),
@@ -116,16 +110,15 @@ class ExceptionResponseBuilderTest
 
         TestException exception = new TestException();
 
-        ResponseEntity<ProblemDetail> response = responseBuilder.fromAppException(exception, request);
+        ResponseEntity<ProblemDetail> response =
+            responseBuilder.fromAppException(exception, request);
 
         ProblemDetail problem = response.getBody();
 
-        assertNotNull(problem);
+        assertThat(problem).isNotNull();
 
-        assertEquals(
-            exception.getExtensions(),
-            problem.getProperties().get("extensions")
-        );
+        assertThat(problem.getProperties())
+            .containsEntry("extensions", exception.getExtensions());
     }
 
     @Test
@@ -147,9 +140,10 @@ class ExceptionResponseBuilderTest
 
         ProblemDetail problem = response.getBody();
 
-        assertNotNull(problem);
+        assertThat(problem).isNotNull();
 
-        assertNull(problem.getProperties().get("extensions"));
+        assertThat(problem.getProperties())
+            .doesNotContainKey("extensions");
     }
 
     @Test
@@ -165,15 +159,11 @@ class ExceptionResponseBuilderTest
             response
         );
 
-        assertEquals(
-            AppExceptionMap.getHttpStatus(exception).value(),
-            response.getStatus()
-        );
+        assertThat(response.getStatus())
+            .isEqualTo(AppExceptionMap.getHttpStatus(exception).value());
 
-        assertEquals(
-            MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-            response.getContentType()
-        );
+        assertThat(response.getContentType())
+            .isEqualTo(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
 
         verify(objectMapper).writeValue(
             any(OutputStream.class),
