@@ -2,6 +2,7 @@
 package com.ticketSystem.application.usecase.user;
 
 import java.util.Optional;
+import java.util.function.Supplier;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,6 +18,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.ticketSystem.application.port.data.transaction.TransactionExecutor;
 import com.ticketSystem.application.port.data.user.UserCredentialsRepository;
 import com.ticketSystem.application.port.data.user.UserRepository;
 import com.ticketSystem.application.port.id.IdGenerator;
@@ -39,6 +41,7 @@ public class CreateUserUseCaseTest
     @Mock UserRepository userRepository;
     @Mock UserCredentialsRepository userCredentialsRepository;
     @Mock PasswordManager passwordManager;
+    @Mock TransactionExecutor transactionExecutor;
 
     CreateUserUseCase useCase;
 
@@ -47,11 +50,18 @@ public class CreateUserUseCaseTest
     {
         MockitoAnnotations.openMocks(this);
 
+        when(transactionExecutor.execute(any()))
+            .thenAnswer(invocation -> {
+                Supplier<?> operation = invocation.getArgument(0);
+                return operation.get();
+            });
+
         useCase = new CreateUserUseCase(
             idGenerator,
             userRepository,
             userCredentialsRepository,
-            passwordManager
+            passwordManager,
+            transactionExecutor
         );
     }
 
