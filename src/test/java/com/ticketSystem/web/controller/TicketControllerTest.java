@@ -1,27 +1,33 @@
 package com.ticketSystem.web.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.web.servlet.MockMvc;
 
 import com.ticketSystem.application.usecase.ticket.assign.AssignTechnicianUseCase;
 import com.ticketSystem.application.usecase.ticket.comment.add.AddCommentUseCase;
@@ -29,7 +35,17 @@ import com.ticketSystem.application.usecase.ticket.create.CreateTicketInput;
 import com.ticketSystem.application.usecase.ticket.create.CreateTicketUseCase;
 import com.ticketSystem.application.usecase.ticket.get.GetTicketInput;
 import com.ticketSystem.application.usecase.ticket.get.GetTicketUseCase;
+import com.ticketSystem.application.usecase.ticket.inactivate.InactivateTicketInput;
+import com.ticketSystem.application.usecase.ticket.inactivate.InactivateTicketUseCase;
+import com.ticketSystem.application.usecase.ticket.reopen.ReopenTicketInput;
+import com.ticketSystem.application.usecase.ticket.reopen.ReopenTicketUseCase;
+import com.ticketSystem.domain.ticket.Category;
+import com.ticketSystem.domain.ticket.Comment;
+import com.ticketSystem.domain.ticket.Priority;
+import com.ticketSystem.domain.ticket.Status;
 import com.ticketSystem.domain.ticket.Ticket;
+import com.ticketSystem.domain.ticket.TicketBuilder;
+import com.ticketSystem.domain.ticket.exception.TicketCannotBeReopen;
 import com.ticketSystem.domain.user.Department;
 import com.ticketSystem.domain.user.Role;
 import com.ticketSystem.domain.user.User;
@@ -37,19 +53,19 @@ import com.ticketSystem.domain.user.UserBuilder;
 import com.ticketSystem.infra.security.auth.AuthenticatedUserProvider;
 import com.ticketSystem.shared.exception.ResourceNotFound;
 import com.ticketSystem.web.TestConfig;
-import com.ticketSystem.web.shared.exception.handler.ExceptionResponseBuilder;
 import com.ticketSystem.web.ticket.controller.TicketController;
+import com.ticketSystem.web.ticket.request.AddCommentRequest;
+import com.ticketSystem.web.ticket.request.CreateTicketRequest;
+import com.ticketSystem.web.ticket.response.TicketResponse;
 import com.ticketSystem.web.util.ErrorResponseContract;
+import com.ticketSystem.web.util.MockMvcTestHelper;
 
 @WebMvcTest(TicketController.class)
-@Import({
-    TestConfig.class,
-    ExceptionResponseBuilder.class
-})
+@Import(TestConfig.class)
 class TicketControllerTest
 {
     @Autowired
-    MockMvc mockMvc;
+    MockMvcTestHelper mockMvcTestHelper;
 
     @MockitoBean
     CreateTicketUseCase createTicketUseCase;
@@ -66,14 +82,23 @@ class TicketControllerTest
     @MockitoBean
     AssignTechnicianUseCase assignTechnicianUseCase;
 
-    User user;
+    @MockitoBean
+    InactivateTicketUseCase inactivateTicketUseCase;
+
+    @MockitoBean
+    ReopenTicketUseCase reopenTicketUseCase;
+
+    User requester;
+    User technician;
+
+    Clock clock;
 
     Ticket ticket;
 
     @BeforeEach
     void setUp()
     {
-        user = UserBuilder.of()
+        requester = UserBuilder.of()
             .id("01JTEST00000000000000000000")
             .name("John Doe")
             .email("john@example.com")
@@ -81,22 +106,33 @@ class TicketControllerTest
             .department(Department.IT)
             .build();
 
-        ticket = mock(Ticket.class);
+        technician = UserBuilder.of()
+            .id("01JTECH00000000000000000000")
+            .name("Jane Doe")
+            .email("jane@example.com")
+            .role(Role.TECHNICIAN)
+            .department(Department.IT)
+            .build();
 
         when(authenticatedUserProvider.getAuthenticatedUser())
-            .thenReturn(user);
+            .thenReturn(requester);
 
-        when(ticket.getId())
-            .thenReturn("01JTICKET000000000000000000");
+        ticket = TicketBuilder.of()
+            .id("01JTICKET000000000000000000")
+            .title("Computer not working")
+            .description("Computer does not turn on.")
+            .status(Status.OPEN)
+            .priority(Priority.HIGH)
+            .requester(requester)
+            .category(Category.SOFTWARE)
+            .createdAt(LocalDateTime.of(2026, 11, 30, 10, 00))
+            .comments(List.of())
+            .build();
 
-        when(ticket.getTitle())
-            .thenReturn("Computer not working");
-
-        when(ticket.getDescription())
-            .thenReturn("Computer does not turn on.");
-
-        when(ticket.getComments())
-            .thenReturn(List.of());
+        clock = Clock.fixed(
+            Instant.parse("2026-12-14T12:00:00Z"),
+            ZoneOffset.UTC
+        );
     }
 
     @Test
@@ -105,29 +141,22 @@ class TicketControllerTest
         when(createTicketUseCase.execute(any(CreateTicketInput.class)))
             .thenReturn(ticket);
 
-        String request = """
-            {
-                "title": "Computer not working",
-                "description": "Computer does not turn on.",
-                "priority": "HIGH",
-                "category": "HARDWARE"
-            }
-            """;
+        CreateTicketRequest requestBody = new CreateTicketRequest(
+            "Computer not working",
+            "Computer does not turn on.",
+            Priority.HIGH,
+            Category.HARDWARE
+        );
 
-        mockMvc.perform(post("/tickets")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(request))
-            .andExpect(status().isCreated())
-            .andExpect(header().string(
+        TicketResponse expectedResponse = TicketResponse.fromEntity(ticket);
+
+        mockMvcTestHelper.perform(post("/tickets"), requestBody)
+            .expect(status().isCreated())
+            .expect(header().string(
                 "Location",
                 "http://localhost/tickets/01JTICKET000000000000000000"
             ))
-            .andExpect(jsonPath("$.id")
-                .value("01JTICKET000000000000000000"))
-            .andExpect(jsonPath("$.title")
-                .value("Computer not working"))
-            .andExpect(jsonPath("$.description")
-                .value("Computer does not turn on."));
+            .expectResponse(expectedResponse);
 
         verify(authenticatedUserProvider)
             .getAuthenticatedUser();
@@ -139,20 +168,16 @@ class TicketControllerTest
     @Test
     void should_ReturnBadRequest_When_TitleIsBlank() throws Exception
     {
-        String request = """
-            {
-                "title": " ",
-                "description": "Computer does not turn on.",
-                "priority": "HIGH",
-                "category": "HARDWARE"
-            }
-            """;
+        CreateTicketRequest requestBody = new CreateTicketRequest(
+            " ",
+            "Computer does not turn on.",
+            Priority.HIGH,
+            Category.HARDWARE
+        );
 
-        mockMvc.perform(post("/tickets")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(request))
-            .andExpect(status().isBadRequest())
-            .andExpect(ErrorResponseContract.matchesWithExtensions());
+        mockMvcTestHelper.perform(post("/tickets"), requestBody)
+            .expect(status().isBadRequest())
+            .expectError(ErrorResponseContract.matchesWithExtensions());
 
         verify(createTicketUseCase, never())
             .execute(any(CreateTicketInput.class));
@@ -161,20 +186,16 @@ class TicketControllerTest
     @Test
     void should_ReturnBadRequest_When_DescriptionIsBlank() throws Exception
     {
-        String request = """
-            {
-                "title": "Computer not working",
-                "description": " ",
-                "priority": "HIGH",
-                "category": "HARDWARE"
-            }
-            """;
+        CreateTicketRequest requestBody = new CreateTicketRequest(
+            "Computer not working",
+            " ",
+            Priority.HIGH,
+            Category.HARDWARE
+        );
 
-        mockMvc.perform(post("/tickets")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(request))
-            .andExpect(status().isBadRequest())
-            .andExpect(ErrorResponseContract.matchesWithExtensions());
+        mockMvcTestHelper.perform(post("/tickets"), requestBody)
+            .expect(status().isBadRequest())
+            .expectError(ErrorResponseContract.matchesWithExtensions());
 
         verify(createTicketUseCase, never())
             .execute(any(CreateTicketInput.class));
@@ -183,20 +204,16 @@ class TicketControllerTest
     @Test
     void should_ReturnBadRequest_When_TitleExceedsMaximumLength() throws Exception
     {
-        String request = """
-            {
-                "title": "%s",
-                "description": "Computer does not turn on.",
-                "priority": "HIGH",
-                "category": "HARDWARE"
-            }
-            """.formatted("a".repeat(101));
+        CreateTicketRequest requestBody = new CreateTicketRequest(
+            "a".repeat(101),
+            "Computer does not turn on.",
+            Priority.HIGH,
+            Category.HARDWARE
+        );
 
-        mockMvc.perform(post("/tickets")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(request))
-            .andExpect(status().isBadRequest())
-            .andExpect(ErrorResponseContract.matchesWithExtensions());
+        mockMvcTestHelper.perform(post("/tickets"), requestBody)
+            .expect(status().isBadRequest())
+            .expectError(ErrorResponseContract.matchesWithExtensions());
 
         verify(createTicketUseCase, never())
             .execute(any(CreateTicketInput.class));
@@ -205,20 +222,16 @@ class TicketControllerTest
     @Test
     void should_ReturnBadRequest_When_DescriptionExceedsMaximumLength() throws Exception
     {
-        String request = """
-            {
-                "title": "Computer not working",
-                "description": "%s",
-                "priority": "HIGH",
-                "category": "HARDWARE"
-            }
-            """.formatted("a".repeat(1001));
+        CreateTicketRequest requestBody = new CreateTicketRequest(
+            "Computer not working",
+            "a".repeat(1001),
+            Priority.HIGH,
+            Category.HARDWARE
+        );
 
-        mockMvc.perform(post("/tickets")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(request))
-            .andExpect(status().isBadRequest())
-            .andExpect(ErrorResponseContract.matchesWithExtensions());
+        mockMvcTestHelper.perform(post("/tickets"), requestBody)
+            .expect(status().isBadRequest())
+            .expectError(ErrorResponseContract.matchesWithExtensions());
 
         verify(createTicketUseCase, never())
             .execute(any(CreateTicketInput.class));
@@ -227,20 +240,16 @@ class TicketControllerTest
     @Test
     void should_ReturnBadRequest_When_PriorityIsNull() throws Exception
     {
-        String request = """
-            {
-                "title": "Computer not working",
-                "description": "Computer does not turn on.",
-                "priority": null,
-                "category": "HARDWARE"
-            }
-            """;
+        CreateTicketRequest requestBody = new CreateTicketRequest(
+            "Computer not working",
+            "Computer does not turn on.",
+            null,
+            Category.HARDWARE
+        );
 
-        mockMvc.perform(post("/tickets")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(request))
-            .andExpect(status().isBadRequest())
-            .andExpect(ErrorResponseContract.matchesSimpleError());
+        mockMvcTestHelper.perform(post("/tickets"), requestBody)
+            .expect(status().isBadRequest())
+            .expectError(ErrorResponseContract.matchesWithExtensions());
 
         verify(createTicketUseCase, never())
             .execute(any(CreateTicketInput.class));
@@ -249,20 +258,16 @@ class TicketControllerTest
     @Test
     void should_ReturnBadRequest_When_CategoryIsNull() throws Exception
     {
-        String request = """
-            {
-                "title": "Computer not working",
-                "description": "Computer does not turn on.",
-                "priority": "HIGH",
-                "category": null
-            }
-            """;
+        CreateTicketRequest requestBody = new CreateTicketRequest(
+            "Computer not working",
+            "Computer does not turn on.",
+            Priority.HIGH,
+            null
+        );
 
-        mockMvc.perform(post("/tickets")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(request))
-            .andExpect(status().isBadRequest())
-            .andExpect(ErrorResponseContract.matchesSimpleError());
+        mockMvcTestHelper.perform(post("/tickets"), requestBody)
+            .expect(status().isBadRequest())
+            .expectError(ErrorResponseContract.matchesWithExtensions());
 
         verify(createTicketUseCase, never())
             .execute(any(CreateTicketInput.class));
@@ -271,7 +276,7 @@ class TicketControllerTest
     @Test
     void should_ReturnBadRequest_When_PriorityIsInvalid() throws Exception
     {
-        String request = """
+        String requestBody = """
             {
                 "title": "Computer not working",
                 "description": "Computer does not turn on.",
@@ -280,11 +285,9 @@ class TicketControllerTest
             }
             """;
 
-        mockMvc.perform(post("/tickets")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(request))
-            .andExpect(status().isBadRequest())
-            .andExpect(ErrorResponseContract.matchesSimpleError());
+        mockMvcTestHelper.perform(post("/tickets"), requestBody)
+            .expect(status().isBadRequest())
+            .expectError(ErrorResponseContract.matchesSimpleError());
 
         verify(createTicketUseCase, never())
             .execute(any(CreateTicketInput.class));
@@ -293,7 +296,7 @@ class TicketControllerTest
     @Test
     void should_ReturnBadRequest_When_CategoryIsInvalid() throws Exception
     {
-        String request = """
+        String requestBody = """
             {
                 "title": "Computer not working",
                 "description": "Computer does not turn on.",
@@ -302,11 +305,9 @@ class TicketControllerTest
             }
             """;
 
-        mockMvc.perform(post("/tickets")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(request))
-            .andExpect(status().isBadRequest())
-            .andExpect(ErrorResponseContract.matchesSimpleError());
+        mockMvcTestHelper.perform(post("/tickets"), requestBody)
+            .expect(status().isBadRequest())
+            .expectError(ErrorResponseContract.matchesSimpleError());
 
         verify(createTicketUseCase, never())
             .execute(any(CreateTicketInput.class));
@@ -318,14 +319,11 @@ class TicketControllerTest
         when(getTicketUseCase.execute(any(GetTicketInput.class)))
             .thenReturn(ticket);
 
-        mockMvc.perform(get("/tickets/{id}", ticket.getId()))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.id")
-                .value("01JTICKET000000000000000000"))
-            .andExpect(jsonPath("$.title")
-                .value("Computer not working"))
-            .andExpect(jsonPath("$.description")
-                .value("Computer does not turn on."));
+        TicketResponse expectedResponse = TicketResponse.fromEntity(ticket);
+
+        mockMvcTestHelper.perform(get("/tickets/{id}", ticket.getId()))
+            .expect(status().isOk())
+            .expectResponse(expectedResponse);
 
         verify(authenticatedUserProvider)
             .getAuthenticatedUser();
@@ -340,9 +338,9 @@ class TicketControllerTest
         when(getTicketUseCase.execute(any(GetTicketInput.class)))
             .thenThrow(new ResourceNotFound("Ticket", "01JTICKET000000000000000000"));
 
-        mockMvc.perform(get("/tickets/{id}", "01JTICKET000000000000000000"))
-            .andExpect(status().isNotFound())
-            .andExpect(ErrorResponseContract.matchesSimpleError());
+        mockMvcTestHelper.perform(get("/tickets/{id}", "01JTICKET000000000000000000"))
+            .expect(status().isNotFound())
+            .expectError(ErrorResponseContract.matchesSimpleError());
 
         verify(authenticatedUserProvider)
             .getAuthenticatedUser();
@@ -354,23 +352,25 @@ class TicketControllerTest
     @Test
     void should_AddComment_When_RequestIsValid() throws Exception
     {
+        ticket.addComment(new Comment(
+            "01JCOMMENT00000000000000000",
+            requester,
+            "I checked the computer and identified a hardware failure.",
+            LocalDateTime.of(2026, 11, 30, 10, 30)
+        ));
+
         when(addCommentUseCase.execute(any()))
             .thenReturn(ticket);
 
-        String request = """
-            {
-                "content": "I checked the computer and identified a hardware failure."
-            }
-            """;
+        AddCommentRequest requestBody = new AddCommentRequest(
+            "I checked the computer and identified a hardware failure."
+        );
 
-        mockMvc.perform(post("/tickets/{id}/comments", ticket.getId())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(request))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.id")
-                .value("01JTICKET000000000000000000"))
-            .andExpect(jsonPath("$.title")
-                .value("Computer not working"));
+        TicketResponse expectedResponse = TicketResponse.fromEntity(ticket);
+
+        mockMvcTestHelper.perform(post("/tickets/{id}/comments", ticket.getId()), requestBody)
+            .expect(status().isOk())
+            .expectResponse(expectedResponse);
 
         verify(authenticatedUserProvider)
             .getAuthenticatedUser();
@@ -382,17 +382,11 @@ class TicketControllerTest
     @Test
     void should_ReturnBadRequest_When_CommentIsBlank() throws Exception
     {
-        String request = """
-            {
-                "content": " "
-            }
-            """;
+        AddCommentRequest requestBody = new AddCommentRequest(" ");
 
-        mockMvc.perform(post("/tickets/{id}/comments", ticket.getId())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(request))
-            .andExpect(status().isBadRequest())
-            .andExpect(ErrorResponseContract.matchesWithExtensions());
+        mockMvcTestHelper.perform(post("/tickets/{id}/comments", ticket.getId()), requestBody)
+            .expect(status().isBadRequest())
+            .expectError(ErrorResponseContract.matchesWithExtensions());
 
         verify(addCommentUseCase, never())
             .execute(any());
@@ -401,15 +395,16 @@ class TicketControllerTest
     @Test
     void should_AssignTechnician_When_RequestIsValid() throws Exception
     {
+        ticket.assignTo(technician);
+
         when(assignTechnicianUseCase.execute(any()))
             .thenReturn(ticket);
 
-        mockMvc.perform(put("/tickets/{id}/assignee", ticket.getId()))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.id")
-                .value("01JTICKET000000000000000000"))
-            .andExpect(jsonPath("$.title")
-                .value("Computer not working"));
+        TicketResponse expectedResponse = TicketResponse.fromEntity(ticket);
+
+        mockMvcTestHelper.perform(patch("/tickets/{id}/assignee", ticket.getId()))
+            .expect(status().isOk())
+            .expectResponse(expectedResponse);
 
         verify(authenticatedUserProvider)
             .getAuthenticatedUser();
@@ -424,9 +419,9 @@ class TicketControllerTest
         when(assignTechnicianUseCase.execute(any()))
             .thenThrow(new ResourceNotFound("Ticket", "01JTICKET000000000000000000"));
 
-        mockMvc.perform(put("/tickets/{id}/assignee", "01JTICKET000000000000000000"))
-            .andExpect(status().isNotFound())
-            .andExpect(ErrorResponseContract.matchesSimpleError());
+        mockMvcTestHelper.perform(patch("/tickets/{id}/assignee", "01JTICKET000000000000000000"))
+            .expect(status().isNotFound())
+            .expectError(ErrorResponseContract.matchesSimpleError());
 
         verify(authenticatedUserProvider)
             .getAuthenticatedUser();
@@ -434,4 +429,147 @@ class TicketControllerTest
         verify(assignTechnicianUseCase)
             .execute(any());
     }
+
+    @Test
+    void should_ReopenTicket_When_RequestIsValid() throws Exception
+    {
+        ticket.assignTo(technician);
+        ticket.close(clock);
+        ticket.reopen();
+
+        when(reopenTicketUseCase.execute(any(ReopenTicketInput.class)))
+            .thenReturn(ticket);
+
+        TicketResponse expectedResponse = TicketResponse.fromEntity(ticket);
+
+        mockMvcTestHelper.perform(patch("/tickets/{id}/reopen", ticket.getId()))
+            .expect(status().isOk())
+            .expectResponse(expectedResponse);
+
+        ArgumentCaptor<ReopenTicketInput> inputCaptor =
+            ArgumentCaptor.forClass(ReopenTicketInput.class);
+
+        verify(authenticatedUserProvider)
+            .getAuthenticatedUser();
+
+        verify(reopenTicketUseCase)
+            .execute(inputCaptor.capture());
+
+        ReopenTicketInput input = inputCaptor.getValue();
+
+        assertThat(input.authenticatedUser())
+            .isSameAs(requester);
+
+        assertThat(input.ticketId())
+            .isEqualTo(ticket.getId());
+    }
+
+    @Test
+    void should_ReturnNotFound_When_ReopeningNonexistentTicket() throws Exception
+    {
+        when(reopenTicketUseCase.execute(any(ReopenTicketInput.class)))
+            .thenThrow(new ResourceNotFound("Ticket", ticket.getId()));
+
+        mockMvcTestHelper.perform(patch("/tickets/{id}/reopen", ticket.getId()))
+            .expect(status().isNotFound())
+            .expectError(ErrorResponseContract.matchesSimpleError());
+
+        verify(authenticatedUserProvider)
+            .getAuthenticatedUser();
+
+        verify(reopenTicketUseCase)
+            .execute(any(ReopenTicketInput.class));
+    }
+
+    @Test
+    void should_ReturnConflict_When_TicketCannotBeReopened() throws Exception
+    {
+        when(reopenTicketUseCase.execute(any(ReopenTicketInput.class)))
+            .thenThrow(new TicketCannotBeReopen());
+
+        mockMvcTestHelper.perform(patch("/tickets/{id}/reopen", ticket.getId()))
+            .expect(status().isConflict())
+            .expectError(ErrorResponseContract.matchesSimpleError());
+
+        verify(reopenTicketUseCase)
+            .execute(any(ReopenTicketInput.class));
+    }
+
+    static Stream<Arguments> inactivationEndpoints() {
+        return Stream.of(
+            Arguments.of("close", Status.CLOSED),
+            Arguments.of("cancel", Status.CANCELED),
+            Arguments.of("resolve", Status.RESOLVED)
+        );
+    }
+
+    @ParameterizedTest
+    @MethodSource("inactivationEndpoints")
+    void should_InactivateTicket_When_RequestIsValid(
+        String operation,
+        Status expectedStatus
+    ) throws Exception {
+        switch (operation)
+        {
+            case "close" -> {
+                ticket.assignTo(technician);
+                ticket.close(clock);
+            }
+            case "cancel" -> ticket.cancel(clock);
+            case "resolve" -> {
+                ticket.assignTo(technician);
+                ticket.resolve(clock);
+            }
+        }
+
+        when(inactivateTicketUseCase.execute(any(InactivateTicketInput.class)))
+            .thenReturn(ticket);
+
+        TicketResponse expectedResponse = TicketResponse.fromEntity(ticket);
+
+        mockMvcTestHelper.perform(patch("/tickets/{id}/{operation}", ticket.getId(), operation))
+            .expect(status().isOk())
+            .expectResponse(expectedResponse);
+
+        ArgumentCaptor<InactivateTicketInput> inputCaptor =
+            ArgumentCaptor.forClass(InactivateTicketInput.class);
+
+        verify(authenticatedUserProvider)
+            .getAuthenticatedUser();
+
+        verify(inactivateTicketUseCase)
+            .execute(inputCaptor.capture());
+
+        InactivateTicketInput input = inputCaptor.getValue();
+
+        assertThat(input.authenticatedUser())
+            .isSameAs(requester);
+
+        assertThat(input.ticketId())
+            .isEqualTo(ticket.getId());
+
+        assertThat(input.status())
+            .isEqualTo(expectedStatus);
+    }
+
+    @ParameterizedTest
+    @MethodSource("inactivationEndpoints")
+    void should_ReturnNotFound_When_TicketDoesNotExist(
+        String operation,
+        Status expectedStatus
+    ) throws Exception {
+        when(inactivateTicketUseCase.execute(any(InactivateTicketInput.class)))
+            .thenThrow(new ResourceNotFound("Ticket", ticket.getId()));
+
+        mockMvcTestHelper.perform(patch("/tickets/{id}/{operation}", ticket.getId(), operation))
+            .expect(status().isNotFound())
+            .expectError(ErrorResponseContract.matchesSimpleError());
+
+        verify(authenticatedUserProvider)
+            .getAuthenticatedUser();
+
+        verify(inactivateTicketUseCase)
+            .execute(any(InactivateTicketInput.class));
+    }
+
 }
