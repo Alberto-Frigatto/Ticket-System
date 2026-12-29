@@ -25,7 +25,7 @@ import com.ticketSystem.infra.data.user.jpa.entity.UserJpa;
 import com.ticketSystem.infra.data.user.jpa.mapper.UserJpaMapper;
 import com.ticketSystem.infra.id.UlidManager;
 
-public class CommentJpaMapperTest
+class CommentJpaMapperTest
 {
     @Mock UlidManager ulidManager;
     @Mock UserJpaMapper userJpaMapper;

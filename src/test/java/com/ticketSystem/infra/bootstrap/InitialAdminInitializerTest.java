@@ -19,7 +19,7 @@ import com.ticketSystem.domain.user.Department;
 import com.ticketSystem.domain.user.Role;
 import com.ticketSystem.infra.bootstrap.properties.InitialAdminProperties;
 
-public class InitialAdminInitializerTest
+class InitialAdminInitializerTest
 {
     @Mock UserRepository userRepository;
     @Mock CreateUserUseCase createUserUseCase;

@@ -1,6 +1,6 @@
 package com.ticketSystem.infra.security;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -26,25 +26,20 @@ import com.ticketSystem.infra.security.jwt.JwtTokenGenerator;
 
 class JwtTokenGeneratorTest
 {
-    private static final String USER_ID = "01JUSER123456789";
-    private static final String TOKEN_VALUE = "generated.jwt.token";
+    static final String USER_ID = "01JUSER123456789";
+    static final String TOKEN_VALUE = "generated.jwt.token";
 
-    private static final Instant ISSUED_AT =
+    static final Instant ISSUED_AT =
         Instant.parse("2026-11-17T12:00:00Z");
 
-    private static final Duration TOKEN_EXPIRATION =
+    static final Duration TOKEN_EXPIRATION =
         Duration.ofMinutes(15);
 
-    @Mock
-    private JwtEncoder jwtEncoder;
+    @Mock JwtEncoder jwtEncoder;
+    @Mock User user;
+    @Mock Jwt jwt;
 
-    @Mock
-    private User user;
-
-    @Mock
-    private Jwt jwt;
-
-    private JwtTokenGenerator jwtTokenGenerator;
+    JwtTokenGenerator jwtTokenGenerator;
 
     @BeforeEach
     void setUp()
@@ -71,7 +66,7 @@ class JwtTokenGeneratorTest
     {
         String token = jwtTokenGenerator.generate(user);
 
-        assertEquals(TOKEN_VALUE, token);
+        assertThat(TOKEN_VALUE).isEqualTo(token);
     }
 
     @Test
@@ -86,15 +81,12 @@ class JwtTokenGeneratorTest
 
         JwtClaimsSet claims = captor.getValue().getClaims();
 
-        assertEquals(USER_ID, claims.getSubject());
-        assertEquals(ISSUED_AT, claims.getIssuedAt());
-        assertEquals(
-            ISSUED_AT.plus(TOKEN_EXPIRATION),
-            claims.getExpiresAt()
-        );
-        assertEquals(
-            Role.REQUESTER.name(),
-            claims.getClaimAsString("role")
-        );
+
+        assertThat(USER_ID).isEqualTo(claims.getSubject());
+        assertThat(ISSUED_AT).isEqualTo(claims.getIssuedAt());
+        assertThat(ISSUED_AT.plus(TOKEN_EXPIRATION))
+            .isEqualTo(claims.getExpiresAt());
+        assertThat(Role.REQUESTER.name())
+            .isEqualTo(claims.getClaimAsString("role"));
     }
 }

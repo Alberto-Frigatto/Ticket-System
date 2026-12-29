@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 
 class BCryptPasswordManagerTest
 {
-    private BCryptPasswordManager passwordManager;
+    BCryptPasswordManager passwordManager;
 
     @BeforeEach
     void setUp()

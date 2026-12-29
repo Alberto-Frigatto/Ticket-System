@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 
 class UlidManagerTest
 {
-    private UlidManager ulidManager;
+    UlidManager ulidManager;
 
     @BeforeEach
     void setUp()
