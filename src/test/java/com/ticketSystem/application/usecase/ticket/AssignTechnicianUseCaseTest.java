@@ -1,10 +1,10 @@
 package com.ticketSystem.application.usecase.ticket;
 
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.Optional;
 
@@ -20,25 +20,21 @@ import com.ticketSystem.domain.ticket.Ticket;
 import com.ticketSystem.domain.user.User;
 import com.ticketSystem.shared.exception.ResourceNotFound;
 
+
 class AssignTechnicianUseCaseTest
 {
-    @Mock
-    private TicketRepository ticketRepository;
+    @Mock TicketRepository ticketRepository;
+    @Mock Ticket ticket;
+    @Mock User authenticatedUser;
 
-    @Mock
-    private Ticket ticket;
-
-    @Mock
-    private User authenticatedUser;
-
-    private AssignTechnicianUseCase useCase;
+    AssignTechnicianUseCase useCase;
 
     @BeforeEach
     void setUp()
     {
         MockitoAnnotations.openMocks(this);
 
-        this.useCase = new AssignTechnicianUseCase(this.ticketRepository);
+        useCase = new AssignTechnicianUseCase(ticketRepository);
     }
 
     @Test
@@ -48,18 +44,18 @@ class AssignTechnicianUseCaseTest
 
         AssignTechnicianInput input = new AssignTechnicianInput(
             ticketId,
-            this.authenticatedUser
+            authenticatedUser
         );
 
-        when(this.ticketRepository.findById(ticketId))
-            .thenReturn(Optional.of(this.ticket));
+        when(ticketRepository.findById(ticketId))
+            .thenReturn(Optional.of(ticket));
 
-        Ticket result = this.useCase.execute(input);
+        Ticket result = useCase.execute(input);
 
-        assertSame(this.ticket, result);
+        assertSame(ticket, result);
 
-        verify(this.ticket).assignTo(this.authenticatedUser);
-        verify(this.ticketRepository).save(this.ticket);
+        verify(ticket).assignTo(authenticatedUser);
+        verify(ticketRepository).save(ticket);
     }
 
     @Test
@@ -69,19 +65,17 @@ class AssignTechnicianUseCaseTest
 
         AssignTechnicianInput input = new AssignTechnicianInput(
             ticketId,
-            this.authenticatedUser
+            authenticatedUser
         );
 
-        when(this.ticketRepository.findById(ticketId))
+        when(ticketRepository.findById(ticketId))
             .thenReturn(Optional.empty());
 
-        assertThrows(
-            ResourceNotFound.class,
-            () -> this.useCase.execute(input)
-        );
+        assertThatThrownBy(() -> useCase.execute(input))
+            .isInstanceOf(ResourceNotFound.class);
 
-        verify(this.ticketRepository).findById(ticketId);
-        verifyNoInteractions(this.ticket, this.authenticatedUser);
+        verify(ticketRepository).findById(ticketId);
+        verifyNoInteractions(ticket, authenticatedUser);
     }
 
     @Test
@@ -91,17 +85,15 @@ class AssignTechnicianUseCaseTest
 
         AssignTechnicianInput input = new AssignTechnicianInput(
             ticketId,
-            this.authenticatedUser
+            authenticatedUser
         );
 
-        when(this.ticketRepository.findById(ticketId))
+        when(ticketRepository.findById(ticketId))
             .thenReturn(Optional.empty());
 
-        assertThrows(
-            ResourceNotFound.class,
-            () -> this.useCase.execute(input)
-        );
+        assertThatThrownBy(() -> useCase.execute(input))
+            .isInstanceOf(ResourceNotFound.class);
 
-        verify(this.ticketRepository).findById(ticketId);
+        verify(ticketRepository).findById(ticketId);
     }
 }

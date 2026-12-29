@@ -35,12 +35,12 @@ import com.ticketSystem.shared.exception.ResourceNotFound;
 
 class AddCommentUseCaseTest
 {
-    @Mock private TicketRepository ticketRepository;
-    @Mock private CommentRepository commentRepository;
-    @Mock private IdGenerator idGenerator;
+    @Mock TicketRepository ticketRepository;
+    @Mock CommentRepository commentRepository;
+    @Mock IdGenerator idGenerator;
 
-    private Clock clock;
-    private AddCommentUseCase useCase;
+    Clock clock;
+    AddCommentUseCase useCase;
 
     @BeforeEach
     void setUp()

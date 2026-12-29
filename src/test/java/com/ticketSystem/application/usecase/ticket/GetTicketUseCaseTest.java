@@ -13,7 +13,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
-import com.ticketSystem.application.port.data.ticket.CommentRepository;
 import com.ticketSystem.application.port.data.ticket.TicketRepository;
 import com.ticketSystem.application.usecase.ticket.get.GetTicketInput;
 import com.ticketSystem.application.usecase.ticket.get.GetTicketUseCase;
@@ -31,7 +30,6 @@ import com.ticketSystem.shared.exception.ResourceNotFound;
 public class GetTicketUseCaseTest
 {
     @Mock TicketRepository ticketRepository;
-    @Mock CommentRepository commentRepository;
 
     GetTicketUseCase getTicketUseCase;
 
@@ -40,8 +38,7 @@ public class GetTicketUseCaseTest
         MockitoAnnotations.openMocks(this);
 
         getTicketUseCase = new GetTicketUseCase(
-            ticketRepository,
-            commentRepository
+            ticketRepository
         );
     }
 
