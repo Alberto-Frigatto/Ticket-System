@@ -80,6 +80,9 @@ public final class GlobalExceptionHandler
         HttpServletRequest request,
         Exception exception
     ) {
-        return responseBuilder.fromAppException(new InternalServerError(), request);
+        return responseBuilder.fromAppException(
+            new InternalServerError(exception.getLocalizedMessage()),
+            request
+        );
     }
 }

@@ -1,5 +1,6 @@
 package com.ticketSystem.web.exception;
 
+import java.util.Map;
 import java.util.Set;
 
 import com.ticketSystem.shared.exception.core.AppException;
@@ -19,11 +20,12 @@ public final class InternalServerError extends AppException
         )
     );
 
-    public InternalServerError()
+    public InternalServerError(String cause)
     {
         super(
             "An unexpected error occurred while processing the request.",
-            DEFINITION
+            DEFINITION,
+            Map.of("cause", cause)
         );
     }
 }
